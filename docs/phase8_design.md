@@ -505,11 +505,18 @@ champion's alerts enter the queue.
    resampled, the same resample applied to both models; 500 draws, seed 42):
    - recall: the 95% lower bound of (challenger − champion) ≥ **−0.03** (non-inferiority;
      accepted), **and**
-   - dollar-recall point estimate ≥ the champion's, **and**
+   - **dollar recall (non-inferiority, fixed before build 2026-11-27):** the 95% lower
+     bound of (challenger − champion) dollar recall ≥ **−0.03**, **and**
+     *(superseded before build: "dollar-recall point estimate ≥ the champion's", a
+     superiority-style rule on a point estimate)*
    - **workload:** the challenger's mean alerts per day over the shadow window, at its
      frozen threshold, **≤ capacity (12)** (user decision), **and**
-   - **fairness guardrail:** the challenger's gender recall gap (men − women) is at most
-     **0.05** larger than the champion's on the same window (accepted).
+   - **fairness guardrail (point estimates, fixed before build 2026-11-27):** the
+     challenger's gender recall gap (men − women), as a point estimate on the shadow
+     window, is at most **0.05** larger than the champion's point-estimate gap on the same
+     window. No interval is used for this guardrail.
+     *(superseded before build: "gender recall gap of the challenger ≤ the champion's +
+     0.05", which did not say whether point estimates or interval bounds were meant)*
 
    *Superseded workload rule (first draft, rejected in review):* alerts per day within
    [0.75, 1.25] × 11.765 = [8.82, 14.71]. It allowed a challenger above capacity. The mean
@@ -753,7 +760,7 @@ human-readable copy in `docs/phase8_preregistration.md`.
 | Retraining | R1 2020-10-15, R2 2020-11-15 (both runs); L = `trans_ts` < R − delay; W = last 28 days of L, 7-day gap before W, training before the gap; F's parameters from `models/F/model.txt` (1,012 trees, lr 0.05, leaves 15, min leaf 500, bagging 0.8 every iteration, feature fraction 0.8, seed 42); no tuning; Platt on W; threshold = k-th highest raw probability on W, k = 329 |
 | Decision dates | primary: 2020-11-15 (C1), 2020-12-15 (C2); sensitivity: 2020-12-01 (C1), 2020-12-31 23:59:59 (C2) |
 | Promotion gates | 1 `load_bundle` accepts; 2 exact parity on 3,000 label-free shadow rows (features equal, raw log-odds difference 0, flags and reasons identical); 3 threshold gives exactly k = 329 alerts on W |
-| Promotion rule | paired on the same shadow days and transactions, each model at its own frozen threshold, card-level bootstrap with the same resample for both (500 draws, seed 42): recall difference 95% lower bound ≥ −0.03; dollar recall (point) ≥ champion; challenger mean alerts/day over the shadow window ≤ 12; gender recall gap (men − women) ≤ champion's + 0.05. "Not promoted" is a normal outcome, reported in the same format |
+| Promotion rule | paired on the same shadow days and transactions, each model at its own frozen threshold, card-level bootstrap with the same resample for both (500 draws, seed 42): recall difference (challenger − champion) 95% lower bound ≥ −0.03; **dollar-recall difference (challenger − champion) 95% lower bound ≥ −0.03** (non-inferiority); challenger mean alerts/day over the shadow window ≤ 12; **gender recall gap (men − women), point estimates: challenger gap ≤ champion gap + 0.05**. *Superseded before build (2026-11-27): "dollar recall (point) ≥ champion" and "gender recall gap ≤ champion's + 0.05" without saying point or bound.* "Not promoted" is a normal outcome, reported in the same format |
 | Worse-model drill | challenger trained on the last 30 days of L only; must be rejected (else S8) |
 | TTD | item 2 definitions; 7-day episode gap; episode belongs to the period of its first fraud transaction; first alert = first alerted transaction of the card at or after the episode start; loss = fraud rows strictly before it; bootstrap 500, seed 42; test computed once, must use F's 969 alerts |
 | Red team | test-quarter fraud rows only; raw request fields only, features rebuilt past-only through the serving path (red-team snapshot copy + resolver SQL + `score_transaction`); identity test first; R1 daytime hour U{10..17} same date (seed 42); R2a split ceil(amt/136.33) pieces, R2b ceil(amt/50), 120 s apart; R3 one of the 3 lowest-train-fraud-rate categories (seed 42); R4 = R1+R2a+R3; frozen threshold; material = recall or dollar-recall drop ≥ 0.10 with lower bound > 0; expected directions as in item 8 |
