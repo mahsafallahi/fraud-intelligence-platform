@@ -5,8 +5,8 @@
   booster scores the selected rows in one call; reasons are the top-3 positive SHAP
   contributions, with the same rule and value formatting as src/api/scoring.py.
 - score_one(): the serving path. The Phase 6 scorer in process (SnapshotStore +
-  score_transaction), one transaction at a time, exactly as the API and the MCP
-  server score.
+  new_row_features + score_features, the two steps of score_transaction), one
+  transaction at a time, exactly as the API and the MCP server score.
 
 The replay uses score_one in `live` and `demo` speed and score_batch in `batch`
 speed; stop condition S3 requires identical results. Alerts are always
@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from src.api.bundle import Bundle
-from src.api.scoring import N_REASONS, _plain, score_transaction
+from src.api.scoring import N_REASONS, _plain, new_row_features, score_features
 from src.models.features import build_features
 
 RESULT_COLUMNS = ["raw_score", "probability_raw", "probability_calibrated", "alert", "reasons"]
@@ -60,10 +60,14 @@ def score_batch(bundle: Bundle, frame: pd.DataFrame, rows: np.ndarray) -> pd.Dat
     return score_matrix(bundle, feats.loc[frame.index[rows]])
 
 
-def score_one(bundle: Bundle, store, *, card_key, trans_ts, amt, category, merch_lat, merch_long) -> dict:
-    """The Phase 6 serving path for one transaction; reasons as JSON text like score_batch."""
-    s = score_transaction(bundle, store, card_key=card_key, trans_ts=trans_ts, amt=amt,
-                          category=category, merch_lat=merch_lat, merch_long=merch_long)
-    return {"raw_score": s.raw_score, "probability_raw": s.probability_raw,
-            "probability_calibrated": s.probability_calibrated, "alert": s.alert,
-            "reasons": json.dumps(s.reasons)}
+def score_one(bundle: Bundle, store, *, card_key, trans_ts, amt, category, merch_lat, merch_long):
+    """The Phase 6 serving path for one transaction (score_transaction, split in its two steps).
+
+    Returns (result dict with reasons as JSON text, the one-row feature frame).
+    """
+    X = new_row_features(store, bundle.columns, card_key=card_key, trans_ts=trans_ts, amt=amt,
+                         category=category, merch_lat=merch_lat, merch_long=merch_long)
+    s = score_features(bundle, X)
+    return ({"raw_score": s.raw_score, "probability_raw": s.probability_raw,
+             "probability_calibrated": s.probability_calibrated, "alert": s.alert,
+             "reasons": json.dumps(s.reasons)}, X)

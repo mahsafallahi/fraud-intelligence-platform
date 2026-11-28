@@ -1,0 +1,233 @@
+"""Replay engine on the synthetic snapshot: batch = serving path, resume, labels, fail-open."""
+
+import json
+
+import duckdb
+import numpy as np
+import pandas as pd
+import pytest
+
+from src.api.bundle import load_bundle
+from src.api.history import SnapshotStore
+from src.monitoring.psi import build_reference
+from src.models.features import FINAL_COLUMNS, build_features
+from src.replay.clock import SimClock
+from src.replay.config import Config
+from src.replay.engine import Replay, ScorerUnavailable, StopCondition
+from src.replay.events import day_events
+from src.replay.scoring import score_one
+from src.replay.store import LabelLeak, Store, open_read_only
+from tests.conftest import BUNDLE_DIR
+
+COMPARE = ["trans_num", "role", "bundle_id", "status", "raw_score", "probability_raw",
+           "probability_calibrated", "alert", "reasons", *FINAL_COLUMNS]
+
+
+@pytest.fixture(scope="module")
+def bundle():
+    return load_bundle(BUNDLE_DIR)
+
+
+@pytest.fixture(scope="module")
+def frame(synthetic):
+    """The synthetic snapshot as a model frame + merchant coordinates + made-up labels."""
+    path, txns = synthetic
+    with duckdb.connect(str(path), read_only=True) as con:
+        hist = con.execute("""select h.card_key, h.trans_ts, h.amt, h.category, h.channel, c.birth_year,
+                                     c.city_pop, c.median_household_income, c.has_income, h.distance_km,
+                                     h.is_public_holiday_in_state, h.is_nationwide_public_holiday,
+                                     h.is_bank_holiday
+                              from card_history h join cards c using (card_key)""").df()
+    t = txns.copy()
+    f = hist.merge(t[["card_key", "trans_ts", "amt", "merch_lat", "merch_long"]],
+                   on=["card_key", "trans_ts", "amt"], how="inner", validate="1:1")
+    f = f.sort_values(["trans_ts", "card_key", "amt"], ignore_index=True)
+    f["trans_num"] = [f"s{i:04d}" for i in range(len(f))]
+    f["is_fraud"] = (np.arange(len(f)) % 7 == 3).astype("int64")
+    f["gender"] = "F"
+    return f
+
+
+@pytest.fixture(scope="module")
+def reference(frame, bundle):
+    feats = build_features(frame.drop(columns=["merch_lat", "merch_long", "is_fraud", "gender"]))
+    return build_reference(bundle.booster.predict(feats[bundle.columns]), feats, {"bundle_id": bundle.bundle_id})
+
+
+def cfg_for(frame, **kw):
+    start = frame["trans_ts"].min().normalize()
+    end = frame["trans_ts"].max().normalize() + pd.Timedelta(days=1, seconds=-1)
+    return Config().with_window(start, end, label_delay_days=kw.pop("delay", 2), **kw)
+
+
+def run(tmp_path, name, frame, bundle, reference, synthetic, speed="batch", **kw):
+    store = Store(tmp_path / name / "replay.duckdb")
+    snap = SnapshotStore(synthetic[0]) if speed != "batch" or kw.get("api") else None
+    r = Replay(cfg=kw.pop("cfg", cfg_for(frame)), frame=frame, champion=bundle, store=store,
+               references={bundle.bundle_id: reference}, speed=speed, snapshot=snap,
+               sleep=lambda s: None, **kw)
+    r.run()
+    return r, store, snap
+
+
+def test_batch_equals_serving_path_exactly(tmp_path, frame, bundle, reference, synthetic):
+    _, a, _ = run(tmp_path, "batch", frame, bundle, reference, synthetic, "batch")
+    _, b, snap = run(tmp_path, "demo", frame, bundle, reference, synthetic, "demo")
+    sa, sb = a.scores()[COMPARE], b.scores()[COMPARE]
+    assert len(sa) == len(frame)
+    pd.testing.assert_frame_equal(sa, sb, check_exact=True)
+    snap.close()
+
+
+def test_alert_is_the_frozen_threshold_rule(tmp_path, frame, bundle, reference, synthetic):
+    _, s, _ = run(tmp_path, "rule", frame, bundle, reference, synthetic)
+    sc = s.scores()
+    assert (sc["alert"] == (sc["probability_raw"] >= 0.2940968658100669)).all()
+
+
+def test_expected_alert_count_is_enforced(tmp_path, frame, bundle, reference, synthetic):
+    with pytest.raises(StopCondition, match="S4"):
+        run(tmp_path, "s4", frame, bundle, reference, synthetic,
+            cfg=cfg_for(frame, expected_champion_alerts=10_000))
+
+
+def test_wrong_champion_is_refused(tmp_path, frame, bundle, reference):
+    with pytest.raises(StopCondition, match="pre-registration"):
+        Replay(cfg=Config(champion_threshold=0.5), frame=frame, champion=bundle,
+               store=Store(tmp_path / "x.duckdb"), references={})
+
+
+def test_resume_after_a_stop_gives_the_same_rows(tmp_path, frame, bundle, reference, synthetic):
+    _, full, _ = run(tmp_path, "full", frame, bundle, reference, synthetic)
+    days = sorted(pd.to_datetime(frame["trans_ts"]).dt.normalize().unique())
+    stop_at = pd.Timestamp(days[len(days) // 2]) + pd.Timedelta(hours=12)
+
+    def crash(replay, now):
+        raise KeyboardInterrupt("stopped")
+
+    store = Store(tmp_path / "resumed" / "replay.duckdb")
+    r = Replay(cfg=cfg_for(frame), frame=frame, champion=bundle, store=store,
+               references={bundle.bundle_id: reference}, jobs=[(stop_at, "crash", crash)])
+    with pytest.raises(KeyboardInterrupt):
+        r.run()
+    finished = store.get_state("last_finished_day")
+    assert pd.Timestamp(finished) < stop_at
+    Replay(cfg=cfg_for(frame), frame=frame, champion=bundle, store=store,
+           references={bundle.bundle_id: reference}).run()
+    pd.testing.assert_frame_equal(full.scores()[COMPARE], store.scores()[COMPARE], check_exact=True)
+    assert len(full.monitoring()) == len(store.monitoring())
+
+
+def test_labels_are_never_visible_before_release(tmp_path, frame, bundle, reference, synthetic):
+    _, s, _ = run(tmp_path, "labels", frame, bundle, reference, synthetic)
+    t0 = frame["trans_ts"].min()
+    assert len(s.labels_as_of(t0 + pd.Timedelta(days=2) - pd.Timedelta(seconds=1))) == 0
+    got = s.labels_as_of(t0 + pd.Timedelta(days=2))
+    assert len(got) >= 1 and (pd.to_datetime(got["release_ts"]) <= t0 + pd.Timedelta(days=2)).all()
+    later = s.labels_as_of(frame["trans_ts"].max() + pd.Timedelta(days=30))
+    assert len(later) == len(frame)
+
+
+def test_label_leak_is_detected(tmp_path):
+    s = Store(tmp_path / "leak.duckdb")
+    s.write_labels(pd.DataFrame({"trans_num": ["a"], "trans_ts": [pd.Timestamp("2020-10-01")],
+                                 "is_fraud": [1]}), pd.Timedelta(days=14))
+    original = s.con.execute
+
+    def tampered(q, *args):
+        if q.startswith("select * from labels where release_ts"):
+            q = "select * from labels where ? is not null"  # a query that forgets the release filter
+        return original(q, *args)
+
+    s.con = type("C", (), {"execute": staticmethod(tampered)})()
+    with pytest.raises(LabelLeak):
+        s.labels_as_of(pd.Timestamp("2020-10-02"))
+
+
+def test_monitoring_uses_only_released_labels(tmp_path, frame, bundle, reference, synthetic):
+    _, s, _ = run(tmp_path, "mon", frame, bundle, reference, synthetic)
+    for row in s.monitoring().itertuples():
+        m = json.loads(row.metrics)
+        as_of = pd.Timestamp(m["as_of"])
+        if "observed" in m:
+            released = s.labels_as_of(as_of)
+            assert m["observed"] <= int(released["is_fraud"].sum())
+
+
+class FlakyApi:
+    """Answers like the serving path, except while `down` is true."""
+
+    def __init__(self, bundle, snap):
+        self.bundle, self.snap, self.down = bundle, snap, False
+        self.calls = 0
+
+    def __call__(self, req):
+        self.calls += 1
+        if self.down:
+            raise ScorerUnavailable("ConnectionError")
+        res, _ = score_one(self.bundle, self.snap, **req)
+        return res
+
+
+def test_fail_open_and_backlog_scored_after_recovery(tmp_path, frame, bundle, reference, synthetic):
+    snap = SnapshotStore(synthetic[0])
+    api = FlakyApi(bundle, snap)
+    days = sorted(pd.to_datetime(frame["trans_ts"]).dt.normalize().unique())
+    down_at, up_at = pd.Timestamp(days[2]), pd.Timestamp(days[4])
+
+    def go_down(replay, now):
+        api.down = True
+
+    def come_back(replay, now):
+        api.down = False
+
+    store = Store(tmp_path / "http" / "replay.duckdb")
+    r = Replay(cfg=cfg_for(frame), frame=frame, champion=bundle, store=store,
+               references={bundle.bundle_id: reference}, speed="demo", snapshot=snap, api=api,
+               sleep=lambda s: None, jobs=[(down_at, "down", go_down), (up_at, "up", come_back)])
+    r.run()
+    sc = store.scores()
+    assert len(sc) == len(frame)                                   # nothing lost
+    assert (sc["status"] == "unscored").sum() == 0                 # backlog drained
+    late = sc[sc["status"] == "scored_late"]
+    expected_late = ((frame["trans_ts"] >= down_at) & (frame["trans_ts"] < up_at)).sum()
+    assert len(late) == expected_late > 0
+    assert (pd.to_datetime(late["scored_at"]) >= up_at).all()
+    _, ref_store, s2 = run(tmp_path, "ref", frame, bundle, reference, synthetic, "demo")
+    a = sc.set_index("trans_num")[["raw_score", "alert", "reasons"]].sort_index()
+    b = ref_store.scores().set_index("trans_num")[["raw_score", "alert", "reasons"]].sort_index()
+    pd.testing.assert_frame_equal(a, b)                            # late scores = normal scores
+    snap.close()
+    s2.close()
+
+
+def test_dashboard_connection_cannot_write(tmp_path, frame, bundle, reference, synthetic):
+    _, s, _ = run(tmp_path, "ro", frame, bundle, reference, synthetic)
+    s.close()
+    con = open_read_only(tmp_path / "ro" / "replay.duckdb")
+    with pytest.raises(duckdb.Error):
+        con.execute("delete from scores")
+    con.close()
+
+
+def test_day_events_order():
+    day = pd.Timestamp("2020-10-15")
+    tx = pd.DataFrame({"trans_num": ["b", "a"], "trans_ts": [day, day + pd.Timedelta(minutes=1)]})
+    ev = day_events(day, tx, [(day, "retrain", None)], monitor_previous=True)
+    assert [e.kind for e in ev] == ["job", "transaction", "transaction", "monitoring"]
+    assert [e.key for e in ev if e.kind == "transaction"] == ["b", "a"]
+    with pytest.raises(ValueError, match="not on"):
+        day_events(day, tx.assign(trans_ts=day - pd.Timedelta(seconds=1)), [], False)
+
+
+def test_clock_speeds():
+    waits = []
+    c = SimClock("2020-10-01", "live", sleep=waits.append)
+    c.advance_to("2020-10-01 00:00:10")
+    d = SimClock("2020-10-01", "demo", seconds_per_day=86.4, sleep=waits.append)
+    d.advance_to("2020-10-01 01:00:00")
+    b = SimClock("2020-10-01", "batch", sleep=waits.append)
+    b.advance_to("2020-10-05")
+    assert waits == [10.0, pytest.approx(3.6)]
+    with pytest.raises(ValueError):
+        b.advance_to("2020-10-01")
