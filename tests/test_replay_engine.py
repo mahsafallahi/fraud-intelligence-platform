@@ -231,3 +231,14 @@ def test_clock_speeds():
     assert waits == [10.0, pytest.approx(3.6)]
     with pytest.raises(ValueError):
         b.advance_to("2020-10-01")
+
+
+def test_resume_is_refused_after_a_scheduled_job(tmp_path, frame, bundle, reference):
+    days = sorted(pd.to_datetime(frame["trans_ts"]).dt.normalize().unique())
+    job_at = pd.Timestamp(days[1])
+    store = Store(tmp_path / "jobs" / "replay.duckdb")
+    store.set_state("last_finished_day", str(pd.Timestamp(days[2]).date()))
+    r = Replay(cfg=cfg_for(frame), frame=frame, champion=bundle, store=store,
+               references={bundle.bundle_id: reference}, jobs=[(job_at, "2-retrain-C1", lambda rp, now: None)])
+    with pytest.raises(StopCondition, match="cannot resume"):
+        r.run()

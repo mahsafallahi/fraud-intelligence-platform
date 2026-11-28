@@ -2,7 +2,8 @@
 
 Per day D: scheduled jobs (retraining, promotion decisions) -> the monitoring of D-1 at
 00:05 -> D's transactions in time order, scored by the champion (and by a challenger
-in shadow, whose alerts never reach the queue). The alert rule is always the bundle's
+in shadow, whose alerts never reach the queue; several challengers can shadow at
+once, e.g. C1 and C2 in the 30-day sensitivity run, each stored as role challenger-<name>). The alert rule is always the bundle's
 frozen threshold (probability_raw >= threshold); capacity is only the FIFO review rate
 used by monitoring. Labels are written once with their release time and read only as
 of the simulated clock (Store.labels_as_of).
@@ -80,8 +81,7 @@ class Replay:
     seconds_per_day: float | None = None
     sleep: object = None
     jobs: list = field(default_factory=list)   # (timestamp, name, fn(replay, now))
-    challenger: Bundle | None = None
-    challenger_since: pd.Timestamp | None = None
+    challengers: dict = field(default_factory=dict)   # name -> (Bundle, since); several may shadow at once
     pending: list = field(default_factory=list)
 
     def __post_init__(self):
@@ -116,6 +116,9 @@ class Replay:
         last = store.get_state("last_finished_day") if resume else None
         first_day = self.start.normalize() if last is None else pd.Timestamp(last) + pd.Timedelta(days=1)
         if last is not None:
+            done = [name for ts, name, _ in self.jobs if pd.Timestamp(ts) < first_day]
+            if done:   # a challenger trained before the stop lives in memory only
+                raise StopCondition(f"cannot resume after scheduled jobs {done}; rerun with --no-resume")
             self.clock.now = first_day
         for day in pd.date_range(first_day, self.end.normalize(), freq="D"):
             store.delete_day(day)                     # a day stopped half-way starts again
@@ -151,10 +154,8 @@ class Replay:
 
     # ------------------------------------------------------------- scoring
     def _roles(self):
-        roles = [("champion", self.champion)]
-        if self.challenger is not None:
-            roles.append(("challenger", self.challenger))
-        return roles
+        return [("champion", self.champion)] + [(f"challenger-{name}", b)
+                                                for name, (b, _) in sorted(self.challengers.items())]
 
     def score_day_batch(self, day, rows: pd.DataFrame) -> list[dict]:
         if rows.empty:

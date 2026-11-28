@@ -169,8 +169,17 @@ def test_parity_sample_is_label_free_and_bounded():
 def test_decision_runs_before_retraining_on_the_same_date(tmp_path):
     jobs = make_jobs(Config(), tmp_path, None)
     names = [(str(ts.date()), name) for ts, name, _ in sorted(jobs, key=lambda j: (j[0], j[1]))]
-    assert names == [("2020-10-15", "2-retrain"), ("2020-11-15", "1-decision"), ("2020-11-15", "2-retrain"),
-                     ("2020-12-15", "1-decision")]
+    assert names == [("2020-10-15", "2-retrain-C1"), ("2020-11-15", "1-decision-C1"),
+                     ("2020-11-15", "2-retrain-C2"), ("2020-12-15", "1-decision-C2")]
+
+
+def test_sensitivity_run_keeps_two_challengers_apart(tmp_path):
+    """30-day run: C2 starts (2020-11-15) before C1 is decided (2020-12-01); both must survive."""
+    cfg = Config(label_delay_days=30, decision_dates=("2020-12-01", "2020-12-31 23:59:59"))
+    jobs = sorted(make_jobs(cfg, tmp_path, None), key=lambda j: (j[0], j[1]))
+    assert [n for _, n, _ in jobs] == ["2-retrain-C1", "2-retrain-C2", "1-decision-C1", "1-decision-C2"]
+    with pytest.raises(ValueError, match="not after"):
+        make_jobs(Config(decision_dates=("2020-10-01", "2020-12-15")), tmp_path, None)
 
 
 def test_retrain_shadow_and_decision_end_to_end(tmp_path, monkeypatch):
@@ -192,12 +201,13 @@ def test_retrain_shadow_and_decision_end_to_end(tmp_path, monkeypatch):
                                decision_dates=("2020-10-25",),
                                retraining=Retraining(dates=("2020-10-10",), k=20))
     monkeypatch.setattr(sh, "parity_gate", lambda *a, **k: {"rows": 0, "mismatches": 0, "note": "faked in test"})
-    jobs = [(pd.Timestamp("2020-10-10"), "2-retrain", sh.retrain_job(tmp_path / "bundles", 20, params=SMALL)),
-            (pd.Timestamp("2020-10-25"), "1-decision", sh.decision_job(None))]
+    jobs = [(pd.Timestamp("2020-10-10"), "2-retrain-C1", sh.retrain_job(tmp_path / "bundles", 20, "C1",
+                                                                         params=SMALL)),
+            (pd.Timestamp("2020-10-25"), "1-decision-C1", sh.decision_job(None, "C1"))]
     store = Store(tmp_path / "r.duckdb")
     r = Replay(cfg=cfg, frame=f, champion=bundle, store=store, references={bundle.bundle_id: ref}, jobs=jobs)
     r.run()
-    sc = store.scores("challenger")
+    sc = store.scores("challenger-C1")
     assert len(sc) and pd.to_datetime(sc["trans_ts"]).min() >= pd.Timestamp("2020-10-10")
     champ = store.scores("champion")
     assert set(champ["bundle_id"]) >= {bundle.bundle_id}

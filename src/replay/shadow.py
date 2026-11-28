@@ -1,10 +1,12 @@
 """Retraining and promotion jobs for the replay (Phase 8, item 7), plus the worse-model drill.
 
-make_jobs() returns the scheduled jobs of one pre-registered run: at each decision date
-the current challenger is judged first ("1-decision"), then at each retraining date a new
-challenger is trained ("2-retrain") on the labels released by then and starts scoring in
-shadow. A challenger's alerts never reach the queue. If it is promoted, the replay's
-registry switches the champion (models/F is never touched).
+make_jobs() returns the scheduled jobs of one pre-registered run. Retraining k trains
+challenger C<k> on the labels released by then ("2-retrain-C<k>"); it scores in shadow
+(role challenger-C<k>) until decision k judges it ("1-decision-C<k>"). On a date with
+both, the decision runs first. In the 30-day sensitivity run C2 starts (2020-11-15)
+before C1 is decided (2020-12-01), so two challengers shadow at once. A challenger's
+alerts never reach the queue. If it is promoted, the replay's registry switches the
+champion (models/F is never touched).
 """
 
 from pathlib import Path
@@ -18,12 +20,12 @@ from src.replay.retrain import GateError, export_bundle, threshold_gate, train_c
 from src.replay.scoring import score_batch
 
 
-def shadow_rows(replay, since, now) -> pd.DataFrame:
-    """Both roles on the same transactions with released labels: [since, now - delay)."""
+def shadow_rows(replay, name, since, now) -> pd.DataFrame:
+    """Champion and challenger <name> on the same transactions with released labels: [since, now - delay)."""
     cut = pd.Timestamp(now) - replay.cfg.label_delay
     s = replay.store
     champ = s.scores("champion")
-    chall = s.scores("challenger")
+    chall = s.scores(f"challenger-{name}")
     champ = champ[champ["status"] != "unscored"]
     both = champ[["trans_num", "card_key", "trans_ts", "alert"]].merge(
         chall[["trans_num", "alert"]], on="trans_num", suffixes=("_champion", "_challenger"), validate="1:1")
@@ -35,7 +37,7 @@ def shadow_rows(replay, since, now) -> pd.DataFrame:
     return both.merge(extra, on="trans_num", how="left", validate="1:1")
 
 
-def retrain_job(out_root: Path, k: int, weak_drill_days=None, params=None):
+def retrain_job(out_root: Path, k: int, name: str, weak_drill_days=None, params=None):
     """params=None: F's stored parameters (the pre-registered recipe); tests may pass small ones."""
     def job(replay, now):
         cfg = replay.cfg
@@ -47,29 +49,30 @@ def retrain_job(out_root: Path, k: int, weak_drill_days=None, params=None):
             threshold_gate(bundle, t.w_scores, k)
         except GateError as exc:   # S6 for this challenger: recorded, never shadowed or promoted
             replay.store.write_promotion(now, None, replay.champion.bundle_id, False,
-                                         {"retrain_gate_failed": str(exc)})
+                                         {"challenger": name, "retrain_gate_failed": str(exc)})
             return
-        replay.challenger, replay.challenger_since = bundle, pd.Timestamp(now)
+        replay.challengers[name] = (bundle, pd.Timestamp(now))
         replay.bundles[bundle.bundle_id] = bundle
         replay.references[bundle.bundle_id] = build_reference(
             t.w_scores, t.w_features, {"bundle_id": bundle.bundle_id, "period": "W", **t.info["windows"]})
-        replay.store.register_model(bundle.bundle_id, "challenger", now, "scheduled retraining")
+        replay.store.register_model(bundle.bundle_id, f"challenger-{name}", now, "scheduled retraining")
     return job
 
 
-def decision_job(snapshot):
+def decision_job(snapshot, name: str):
     def job(replay, now):
         cfg, store = replay.cfg, replay.store
-        ch = replay.challenger
-        if ch is None:
-            store.write_promotion(now, None, replay.champion.bundle_id, False, {"reason": "no challenger"})
+        if name not in replay.challengers:
+            store.write_promotion(now, None, replay.champion.bundle_id, False,
+                                  {"challenger": name, "reason": "no challenger"})
             return
-        details = {"since": str(replay.challenger_since)}
+        ch, since = replay.challengers[name]
+        details = {"challenger": name, "since": str(since)}
         try:
-            shadow = shadow_rows(replay, replay.challenger_since, now)
-            days = (pd.Timestamp(now) - cfg.label_delay - replay.challenger_since).total_seconds() / 86400
+            shadow = shadow_rows(replay, name, since, now)
+            days = (pd.Timestamp(now) - cfg.label_delay - since).total_seconds() / 86400
             ts = pd.to_datetime(replay.frame["trans_ts"])
-            mask = ((ts >= replay.challenger_since) & (ts < pd.Timestamp(now) - cfg.label_delay)).to_numpy()
+            mask = ((ts >= since) & (ts < pd.Timestamp(now) - cfg.label_delay)).to_numpy()
             details["parity"] = parity_gate(ch, replay.frame, mask, snapshot, cfg.promotion.parity_rows,
                                             cfg.promotion.seed)
             details["rule"] = paired_rule(shadow, days, cfg.promotion, cfg.capacity_per_day)
@@ -82,13 +85,20 @@ def decision_job(snapshot):
             store.register_model(replay.champion.bundle_id, "previous", now, "kept for rollback")
             replay.champion = ch
             store.register_model(ch.bundle_id, "champion", now, "promoted by the pre-registered rule")
-        replay.challenger, replay.challenger_since = None, None
+        del replay.challengers[name]
     return job
 
 
 def make_jobs(cfg, out_root: Path, snapshot) -> list[tuple]:
-    jobs = [(pd.Timestamp(d), "1-decision", decision_job(snapshot)) for d in cfg.decision_dates]
-    jobs += [(pd.Timestamp(d), "2-retrain", retrain_job(out_root, cfg.retraining.k)) for d in cfg.retraining.dates]
+    """Retraining k and decision k for each pre-registered pair of dates."""
+    if len(cfg.decision_dates) != len(cfg.retraining.dates):
+        raise ValueError("one decision date per retraining date")
+    jobs = []
+    for i, (r, d) in enumerate(zip(cfg.retraining.dates, cfg.decision_dates), start=1):
+        if pd.Timestamp(d) <= pd.Timestamp(r):
+            raise ValueError(f"decision C{i} ({d}) is not after its retraining ({r})")
+        jobs.append((pd.Timestamp(r), f"2-retrain-C{i}", retrain_job(out_root, cfg.retraining.k, f"C{i}")))
+        jobs.append((pd.Timestamp(d), f"1-decision-C{i}", decision_job(snapshot, f"C{i}")))
     return jobs
 
 

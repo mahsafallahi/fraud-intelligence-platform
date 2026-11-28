@@ -30,6 +30,7 @@ from src.replay import prereg  # noqa: E402
 from src.replay.config import Config, from_prereg  # noqa: E402
 from src.replay.data import SERVING_DB, model_frame  # noqa: E402
 from src.replay.engine import ApiScorer, Replay  # noqa: E402
+from src.replay.shadow import make_jobs  # noqa: E402
 from src.replay.store import Store  # noqa: E402
 
 BUNDLE_DIR = PROJECT_ROOT / "models" / "F"
@@ -72,7 +73,11 @@ def main(argv=None) -> dict:
         (str(pd.Timestamp(d)), str(pd.Timestamp(d) + pd.Timedelta(days=1, seconds=-1))) for d in args.days]
     out = OUT_ROOT / (args.out or f"{cfg.run}-{args.speed}{'-days' if args.days else ''}")
     store = Store(out / "replay.duckdb")
-    snapshot = SnapshotStore(SERVING_DB) if args.speed in ("demo", "live") and not args.api_url else None
+    # the serving snapshot: the scoring path in demo / live, and the parity gate of every promotion
+    full_run = not args.dry_run_validation and not args.days
+    snapshot = (SnapshotStore(SERVING_DB)
+                if (args.speed in ("demo", "live") and not args.api_url) or full_run else None)
+    jobs = make_jobs(cfg, out / "bundles", snapshot) if full_run else []
     t0 = time.time()
     try:
         for start, end in windows:
@@ -81,7 +86,7 @@ def main(argv=None) -> dict:
                                                           equality_days=cfg.equality_days)
             r = Replay(cfg=c, frame=frame, champion=bundle, store=store, references={bundle.bundle_id: reference},
                        speed=args.speed, snapshot=snapshot, seconds_per_day=args.seconds_per_day,
-                       api=ApiScorer(args.api_url) if args.api_url else None)
+                       api=ApiScorer(args.api_url) if args.api_url else None, jobs=jobs)
             r.run(resume=not args.no_resume and not args.days)
             if args.days:  # single days are independent windows, never resumed
                 store.con.execute("delete from replay_state where key = 'last_finished_day'")
