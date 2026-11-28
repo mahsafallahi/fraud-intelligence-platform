@@ -1,0 +1,140 @@
+{
+  "title": "Phase 8 pre-registration (docs/phase8_design.md section 14; human-readable copy: docs/phase8_preregistration.md)",
+  "written": "2026-11-28, before any replay, red-team or test time-to-detection run",
+  "primary_run": "primary",
+  "runs": {
+    "primary": {"label_delay_days": 14, "decision_dates": ["2020-11-15", "2020-12-15"],
+                "note": "all headline Phase 8 results come from this run"},
+    "sensitivity": {"label_delay_days": 30, "decision_dates": ["2020-12-01", "2020-12-31 23:59:59"],
+                    "note": "reported alongside the primary run, never replacing it"}
+  },
+  "replay": {
+    "start": "2020-10-01 00:00:00",
+    "end": "2020-12-31 23:59:59",
+    "timestamps": "original, never shifted",
+    "expected_champion_alerts": 969,
+    "equality_days": ["2020-10-01", "2020-11-15", "2020-12-31"],
+    "equality_rule": "batch speed and demo speed (serving path) identical in every result column, 0 tolerance (S3)"
+  },
+  "capacity_per_day": 12,
+  "capacity_use": "FIFO review rate only, never an alert budget",
+  "champion": {
+    "bundle_id": "be26ca8810f6215e0b24875f80ed063287062e039c2222eda09be08bc426dae9",
+    "threshold": 0.2940968658100669,
+    "alert_rule": "probability_raw >= threshold, per transaction; no top-N budget"
+  },
+  "psi": {
+    "reference_file": "src/monitoring/reference/F_validation_psi.json",
+    "reference_sha256_lf": "11e0b007d508e72668fb6fd6412dd144b9475b6d234dc44b0b04587ec45d8d93",
+    "reference_period": "validation 2020-07-01..2020-09-23, model F raw probability and features",
+    "score": "raw probability of the current champion",
+    "f1": ["amt", "hour", "is_night", "category", "channel", "distance_km", "age_band", "urban"],
+    "f2": ["secs_since_prev", "amt_vs_card_median", "card_txn_1h", "card_txn_24h"],
+    "not_monitored": ["day_of_week", "is_public_holiday_in_state", "is_nationwide_public_holiday", "is_bank_holiday"],
+    "bins": "numeric: 10 reference-quantile bins + a missing-value bin; categorical: one bin per reference value + an other bin",
+    "floor": 0.0001,
+    "seven_day_window": "the 7 replay days ending on the monitored day; computed once 7 replay days exist"
+  },
+  "alarms": {
+    "score_psi_7d_alarm": 0.02,
+    "score_psi_7d_warning": 0.01,
+    "score_psi_daily_info": 0.10,
+    "f1_psi_7d_warning": 0.02,
+    "f2_psi_7d_warning": 0.10,
+    "workload_7d_mean_max": 21.0,
+    "backlog_max": 100,
+    "calibration_window_days": 28,
+    "calibration_oe_low": 0.67,
+    "calibration_oe_high": 1.5,
+    "recall_window_days": 28,
+    "recall_upper_min": 0.70
+  },
+  "alarm_definitions": {
+    "A1": "score 7-day PSI >= 0.02 (alarm); A1w >= 0.01 (warning)",
+    "A2": "score daily PSI >= 0.10 (info)",
+    "F1": "any F1 feature 7-day PSI >= 0.02 (warning)",
+    "F2": "any F2 feature 7-day PSI >= 0.10 (warning)",
+    "A3": "7-day mean alerts per day > 21, or FIFO backlog at 12/day > 100 (alarm)",
+    "A4": "observed/expected fraud (expected = sum of raw probability) over the trailing 28 days of released labels: exact Poisson 95% interval entirely outside [0.67, 1.5] (alarm)",
+    "A5": "trailing-28-day recall of released labels: card-bootstrap 95% upper bound < 0.70 (alarm)",
+    "label_signals_start": "A4 and A5 are computed once at least 7 days of the 28-day label window lie inside the replay",
+    "monitoring_time": "00:05 of the next simulated day; labels visible when trans_ts + delay <= that time",
+    "stated_expectation": "an F2 warning on card_txn_24h in December is plausible (2019-12 monthly PSI 0.51)"
+  },
+  "retraining": {
+    "dates": ["2020-10-15", "2020-11-15"],
+    "window_days": 28,
+    "gap_days": 7,
+    "alerts_per_day": 11.764705882352942,
+    "k": 329,
+    "weak_drill_days": 30,
+    "seed": 42
+  },
+  "retraining_recipe": {
+    "labels": "rows with trans_ts + label delay <= retraining time",
+    "windows": "W = last 28 days of the labelled data; 7-day gap before W; training before the gap",
+    "features": "the 16 FINAL_COLUMNS of the unchanged build_features",
+    "parameters": "model F's stored parameters: 1012 trees, learning rate 0.05, num_leaves 15, min_data_in_leaf 500, bagging 0.8 every iteration, feature fraction 0.8, seed 42; no tuning",
+    "calibrator": "Platt on W",
+    "threshold": "the k-th highest raw probability on W, k = 329",
+    "bundle": "Phase 6 bundle format in data/replay/<run>/bundles/; models/F is never touched",
+    "worse_model_drill": "the same recipe trained only on the 30 days before the gap; must NOT be promoted (S8)"
+  },
+  "promotion": {
+    "recall_diff_lower_min": -0.03,
+    "dollar_recall_diff_lower_min": -0.03,
+    "alerts_per_day_max": 12.0,
+    "gender_gap_growth_max": 0.05,
+    "n_boot": 500,
+    "seed": 42,
+    "parity_rows": 3000
+  },
+  "promotion_rule": {
+    "order": "on a date with both, the decision runs before the new retraining",
+    "gates": ["load_bundle accepts the bundle", "exact parity on up to 3,000 label-free shadow rows (500 nearest the threshold + random): features equal, raw log-odds difference 0, probabilities, flags and reasons identical", "the threshold gives exactly k = 329 alerts on W"],
+    "window": "shadow transactions from the retraining time to the decision time minus the label delay, labels released by the decision time",
+    "pairing": "both models on the same transactions and days, each at its own frozen threshold; card bootstrap with the same resample for both",
+    "rules": ["recall difference (challenger - champion) 95% lower bound >= -0.03", "dollar-recall difference (challenger - champion) 95% lower bound >= -0.03", "challenger mean alerts per day over the window <= 12", "gender recall gap (men - women), point estimates: challenger gap <= champion gap + 0.05"],
+    "not_promoted": "a normal outcome, reported in the same format"
+  },
+  "time_to_detection": {
+    "episode": "a card's fraud transactions; a new episode when the gap to the previous fraud transaction is more than 7 days",
+    "period": "an episode belongs to the period of its first fraud transaction",
+    "first_alert": "the card's first alerted transaction (any label) at or after the episode start",
+    "detected": "first alert no later than the episode's last fraud transaction",
+    "lost": "fraud transactions and dollars strictly before the first alert; all of them if undetected; the alerted transaction reported separately",
+    "bootstrap": {"n_boot": 500, "seed": 42},
+    "test": "computed once in round 2; must use F's 969 test alerts"
+  },
+  "red_team": {
+    "targets": "the test quarter's fraud transactions; all other rows unchanged (S9)",
+    "fields": "raw request fields only (trans_ts, amt, category); features rebuilt through the serving path (red-team snapshot copy + resolver SQL + score_one)",
+    "identity_first": "zero perturbation: copy equals the serving snapshot and scores equal the champion replay",
+    "attacks": {
+      "R1": "same date, hour uniform in 10..17, minutes and seconds kept, seed 42",
+      "R2a": "smallest number of equal pieces (cents) each strictly below 136.33, 120 s apart",
+      "R2b": "the same below 50.00",
+      "R3": "one of the 3 lowest training-period fraud-rate categories (ties by name), uniform, seed 42; channel follows the category",
+      "R4": "R1, then R2a, then R3"
+    },
+    "threshold": "frozen champion threshold",
+    "metrics": "recall per original transaction (caught if any piece alerts), per-piece recall, dollar recall, drops vs the identity run with card-bootstrap 95% intervals (500, seed 42)",
+    "material": "recall or dollar-recall drop >= 0.10 with lower bound > 0",
+    "expected_direction": {
+      "R1": "down",
+      "R2a": "dollar recall down; per-original-transaction recall uncertain (bursts raise card_txn_1h / card_txn_24h)",
+      "R2b": "down, more than R2a, same burst caveat",
+      "R3": "down",
+      "R4": "down, the largest drop",
+      "drift": "A1 does not fire on any attack (only fraud rows change, 0.33% of traffic)"
+    }
+  },
+  "fairness": {"groups": ["gender", "age band", "day/night (22-03)", "category"], "measures": ["recall", "false-alarm rate"],
+               "bootstrap": {"n_boot": 500, "seed": 42}, "too_few_fraud_cards": 10},
+  "state_map": {"rate": "fraud transactions / transactions per state", "interval": "card-cluster bootstrap within state, 500 draws, seed 42, percentile 95%",
+                "too_few_fraud_cards": 10, "test_quarter": "included and marked"},
+  "publication": {
+    "published": ["replay extract with new random card ids, trans_ts, amount, category, channel, age band, state, distance_km, scores, alert, reasons, label and release time", "monitoring, alarm and promotion tables", "model bundle (already public)", "synthetic snapshot scoring", "pre-generated notes for the first champion alert of each replay week (at most 14)"],
+    "not_published": ["serving.duckdb", "card_hash", "card_key", "home and merchant coordinates", "ZIP", "city", "job", "birth_year"]
+  }
+}
