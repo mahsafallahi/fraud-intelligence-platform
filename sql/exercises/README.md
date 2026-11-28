@@ -56,6 +56,14 @@ same card is **more than 24 hours** (strictly greater than 86,400 seconds).
 
 Order: `card_key`, `episode_no`.
 
+Note (added 2026-11-28, wording only; the rule and the reference are unchanged): the
+24-hour gap is chosen on purpose and is **not** the project's episode definition used for
+time to detection (7 days, docs/phase8_design.md item 2). On the pre-test scope Q01 gives
+**910** islands for 883 fraud cards: 856 cards have one island and 27 cards have two,
+because 27 within-card gaps between fraud transactions are longer than 24 hours (the
+longest is 42 h 59 min 55 s). No gap reaches 3 days, so a 3-, 7- or 30-day gap gives 883,
+one per fraud card. With 24 hours the exercise is not trivial.
+
 ## Q02 Time since the card's previous transaction
 
 For **every** transaction, the seconds since the same card's previous transaction (time
@@ -156,7 +164,10 @@ up to and including 2020-09-23 23:59:59), one row:
 | `recall` | double | fraud_caught / fraud transactions |
 | `precision` | double | fraud_caught / alerts |
 
-Control: `docs/model_results.md` §5 reports recall 0.6425 and precision 0.1079.
+Control: `docs/model_results.md` §5 reports recall 0.6425 and precision 0.1079 (5,832
+alerts, 629 of 979 fraud transactions). Phase 3 (`docs/eda_findings.md`) reports 64.6% /
+12.7% for the same rule over **all two years** (49,021 flagged, 6,232 of 9,651 fraud); the
+difference is the period, not the rule (reconciled in docs/phase8_design.md, round 1 notes).
 
 ## Q07 Merchant names in more than one category
 
