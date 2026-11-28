@@ -809,7 +809,7 @@ started.
 | Validation dry run of the replay (`scripts/replay.py --dry-run-validation --speed batch`) | 228,187 rows, 85 days, **1,000 alerts, every one equal to `probability_raw >= 0.2940968658100669`**, 0 alarms, 447.5 s |
 | S3 on validation: batch speed vs the serving path (2020-09-16, the day with the fewest transactions) | 1,465 rows, 13 alerts, every column identical |
 | Red-team identity test (same day: rows removed and re-inserted through the resolver SQL) | copy differs from the snapshot in **0** rows; **0** score mismatches against the replay |
-| Dry retrain at R = 2020-09-15 (labels before 2020-09-01) with F's parameters | 1,402,552 training rows; exactly 329 alerts on W (78,929 rows); parity 0 mismatches on 300 rows |
+| Dry retrain at R = 2020-09-15 (labels before 2020-09-01) with F's parameters | 1,402,552 training rows; exactly 329 alerts on W (78,929 rows); parity **0 mismatches on the pre-registered 3,000 rows** (first run used 300; raised to the gate size before the pre-registration) |
 | Validation time to detection (`scripts/ttd_report.py --period validation`) | equal to item 2 (101 episodes, 98 detected, $4,069.90 before the alert, $3,076.96 undetected) |
 
 ### Reconciliations
