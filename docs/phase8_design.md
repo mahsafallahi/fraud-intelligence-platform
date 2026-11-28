@@ -409,7 +409,7 @@ validation day]:
 | `distance_km` | 0.0009 | 0.0002 | 0.0005 | 0.0105 | F1 warning ≥ 0.02 |
 | `age_band` | 0.0006 | 0.0001 | 0.0058 | 0.0146 | F1 warning ≥ 0.02 |
 | `urban` | 0.0002 | 0.0000 | 0.0001 | 0.0040 | F1 warning ≥ 0.02 |
-| `secs_since_prev` | 0.0200 | 0.0206 | 0.1990 (2019-01) | 0.1855 | F2 warning ≥ 0.10 |
+| `secs_since_prev` | 0.0200 | 0.0209 *(first written as 0.0206, corrected in round 1, see round-1 notes)* | 0.1990 (2019-01) | 0.1855 | F2 warning ≥ 0.10 |
 | `amt_vs_card_median` | 0.0018 | 0.0006 | 0.5703 (2019-01) | 0.0226 | F2 warning ≥ 0.10 |
 | `card_txn_1h` | 0.0075 | 0.0066 | 0.0536 (2019-12) | 0.0742 | F2 warning ≥ 0.10 |
 | `card_txn_24h` | 0.0629 | 0.0513 | 0.5135 (2019-12) | 0.8404 | F2 warning ≥ 0.10 |
@@ -791,6 +791,79 @@ quarter.
 | S10 | A new dependency would change an installed version, or a wheel's generator is not a standard build tool | Round 3 install |
 | S11 | Any log or feedback file contains a card key, amount, transaction time or coordinate (count must be 0, with a positive control that finds a planted value) | All new processes |
 | S12 | A step needs Docker | All rounds: stop and ask |
+
+---
+
+## Round 1 build notes (2026-11-28)
+
+Round 1 (foundations) is built. No test-quarter label, score or outcome was computed or
+printed: every real-data run used `trans_ts < 2020-10-01` (the SQL references and the
+Power BI export ran on the `pretest` scope). No package was installed and Docker was not
+started.
+
+### Checks on real pre-test data
+
+| Check | Result |
+|---|---|
+| S1: the design's pre-test numbers re-measured with committed code (`scripts/phase8_premeasure.py`) | **86 of 86 equal** after one correction (below) |
+| Validation dry run of the replay (`scripts/replay.py --dry-run-validation --speed batch`) | 228,187 rows, 85 days, **1,000 alerts, every one equal to `probability_raw >= 0.2940968658100669`**, 0 alarms, 447.5 s |
+| S3 on validation: batch speed vs the serving path (2020-09-16, the day with the fewest transactions) | 1,465 rows, 13 alerts, every column identical |
+| Red-team identity test (same day: rows removed and re-inserted through the resolver SQL) | copy differs from the snapshot in **0** rows; **0** score mismatches against the replay |
+| Dry retrain at R = 2020-09-15 (labels before 2020-09-01) with F's parameters | 1,402,552 training rows; exactly 329 alerts on W (78,929 rows); parity 0 mismatches on 300 rows |
+| Validation time to detection (`scripts/ttd_report.py --period validation`) | equal to item 2 (101 episodes, 98 detected, $4,069.90 before the alert, $3,076.96 undetected) |
+
+### Reconciliations
+
+**(1) 910 vs 883 episodes.** Both are pre-test (`trans_ts < 2020-10-01`, all of train, the
+two gaps and validation). SQL Q01 cuts a card's fraud transactions into islands at gaps
+of **more than 24 hours**, on purpose (item 1); the project's episode, used for time to
+detection, uses **7 days**. 883 fraud cards: 856 have one 24-hour island and 27 have two,
+because exactly 27 within-card gaps between consecutive fraud transactions exceed 24
+hours (the longest is 42 h 59 min 55 s). No gap reaches 3 days, so 3-, 7- and 30-day gaps
+all give 883 = one episode per fraud card, as Phase 3 found. 856 + 2 × 27 = 910. The Q01
+spec was right; a note now says so explicitly (wording only).
+
+**(2) Rule 0.6425 / 0.1079 vs Phase 3's 0.646 / 0.127.** Same rule (hour 22–03 and
+amt > $136.33), different periods. Q06b and `model_results.md` §5 use **validation only**
+(2020-07-01..2020-09-23): 5,832 flagged, 629 of 979 fraud. Phase 3 (`eda_findings.md`)
+used **all two years**: 49,021 flagged, 6,232 of 9,651 fraud. Exact reconciliation
+without computing anything new on the test quarter, using Phase 4's published test
+counts (7,169 flagged, 591 of 936 fraud, `model_results.md` §12):
+
+| Period | Rows | Flagged | Fraud caught | Fraud | Recall | Precision | Base rate |
+|---|---|---|---|---|---|---|---|
+| Train | 1,306,680 | 35,023 | 4,874 | 7,528 | 0.6474 | 0.1392 | 0.576% |
+| Gaps | 36,006 | 997 | 138 | 208 | 0.6635 | 0.1384 | 0.578% |
+| Validation | 228,187 | 5,832 | 629 | 979 | 0.6425 | 0.1079 | 0.429% |
+| Pre-test total | 1,570,873 | 41,852 | 5,641 | 8,715 | 0.6473 | 0.1348 | 0.555% |
+| Test (published, Phase 4) | 281,521 | 7,169 | 591 | 936 | 0.631 | 0.082 | 0.333% |
+| **All two years** | **1,852,394** | **49,021** | **6,232** | **9,651** | **0.646** | **0.127** | 0.521% |
+
+41,852 + 7,169 = 49,021; 5,641 + 591 = 6,232; 8,715 + 936 = 9,651. Recall is nearly the
+same everywhere; precision falls on validation because its fraud base rate is lower
+(0.429% vs 0.521%). The Q06b spec now names both periods (wording only; reference
+unchanged).
+
+### Deviations from the design, with reasons
+
+| # | Deviation | Reason |
+|---|---|---|
+| 1 | `secs_since_prev`, "Sep vs Jul–Aug": **0.0209**, not 0.0206 (item 6 table corrected, old value visible) | The throwaway script binned this feature on the whole validation period instead of on July–August; the score row was binned correctly. The rule (F2 ≥ 0.10) is unaffected |
+| 2 | Retraining code in `src/replay/retrain.py`, not `src/models/retrain.py` | Round-1 rule: no new or edited files in `src/models/`; it imports `make_lgbm` and `fit_platt` from there |
+| 3 | **Two challengers can shadow at once** (named C1, C2; decision k judges retraining k) | The approved 30-day sensitivity dates retrain C2 (2020-11-15) before C1's decision (2020-12-01); a single challenger slot would have discarded C1 silently. Found by a test of the pre-registration |
+| 4 | Worse-model drill trains on the **30 days before the gap**, not "the last 30 days of L" | The last 30 days of L contain W, so the drill's threshold and calibration would be in sample |
+| 5 | Split attacks: "the smallest number of equal pieces (to the cent) with every piece **strictly** below the cut" instead of ceil(amt / cut) | ceil gives two pieces of exactly $136.33 for $272.66, which the rule (`> 136.33`) would not flag but the design says "below"; the two differ only at exact multiples |
+| 6 | Parity gate sample: the 500 rows nearest the threshold + random rows, 3,000 in all | A challenger has no precomputed "offline alerts" list like Phase 6; the nearest-threshold rows cover the decision boundary, label-free |
+| 7 | A4 and A5 start once **7 days** of the 28-day label window lie inside the replay; "expected" = sum of the **raw** probability | Not stated in the design; the 7-day start avoids alarms on one or two days of labels, and the raw probability is the measure behind the [0.67, 1.5] band |
+| 8 | Categorical PSI has an extra "other" bin for values never seen in the reference | Without it an unseen value would vanish from the shares; all 86 S1 numbers still reproduce |
+| 9 | Q06 split into Q06 (hour × amount grid) and Q06b (the rule on validation) | One result per file for the checker |
+| 10 | SQL references and the Power BI export exist for the `pretest` scope only; `--scope all` (test labels, `fact_scores`) needs the pushed pre-registration | Round-1 rule: no test-quarter labels computed |
+| 11 | A retraining that fails a gate is recorded in `promotions` and never shadowed; resuming a run after a scheduled job is refused | S6 is per challenger; challengers live in memory, so a resume would lose them |
+| 12 | Service-down rows scored late through the HTTP scorer carry no feature values | The API response has no features; feature PSI skips such rows |
+| 13 | Pre-registered S3 equality days: 2020-10-01, 2020-11-15, 2020-12-31 | The design said "three fixed days" without naming them; first, middle, last, chosen without data |
+| 14 | `ttd_report.py` scores from 14 days before the period start | Without it the 2020-06-30 boundary episode would count in validation (102 instead of 101, review fix a); found by S1 |
+
+`docs/runbook.md`, the dashboard and the memo are rounds 2–3, as planned.
 
 ---
 
