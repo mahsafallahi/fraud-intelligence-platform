@@ -46,6 +46,18 @@ def synthetic(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
+def replay_synthetic(tmp_path_factory):
+    """A separate copy of the synthetic snapshot for the Phase 8 replay and red-team tests.
+
+    The `api` fixture keeps `synthetic` open for the whole session with the API's DuckDB
+    settings; DuckDB refuses a second connection to that file with other settings.
+    """
+    path = tmp_path_factory.mktemp("replay_serving") / "synthetic.duckdb"
+    txns = load_script("make_synthetic_snapshot").make_synthetic_snapshot(path)
+    return path, txns
+
+
+@pytest.fixture(scope="session")
 def api(synthetic):
     """The real app with the committed bundle and the synthetic snapshot."""
     from fastapi.testclient import TestClient

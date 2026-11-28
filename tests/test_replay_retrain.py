@@ -100,9 +100,9 @@ def test_f_parameters_requires_every_key():
         f_parameters(BUNDLE_DIR / "features.json")
 
 
-def test_parity_gate_passes_and_catches_one_ulp(monkeypatch, frame, synthetic):
+def test_parity_gate_passes_and_catches_one_ulp(monkeypatch, frame, replay_synthetic):
     bundle = load_bundle(BUNDLE_DIR)
-    snap = SnapshotStore(synthetic[0])
+    snap = SnapshotStore(replay_synthetic[0])
     try:
         mask = np.ones(len(frame), dtype=bool)
         assert promotion.parity_gate(bundle, frame, mask, snap, n=60)["mismatches"] == 0

@@ -29,9 +29,9 @@ def bundle():
 
 
 @pytest.fixture(scope="module")
-def frame(synthetic):
-    """The synthetic snapshot as a model frame + merchant coordinates + made-up labels."""
-    path, txns = synthetic
+def frame(replay_synthetic):
+    """The synthetic snapshot (own copy) as a model frame + merchant coordinates + made-up labels."""
+    path, txns = replay_synthetic
     with duckdb.connect(str(path), read_only=True) as con:
         hist = con.execute("""select h.card_key, h.trans_ts, h.amt, h.category, h.channel, c.birth_year,
                                      c.city_pop, c.median_household_income, c.has_income, h.distance_km,
@@ -60,9 +60,9 @@ def cfg_for(frame, **kw):
     return Config().with_window(start, end, label_delay_days=kw.pop("delay", 2), **kw)
 
 
-def run(tmp_path, name, frame, bundle, reference, synthetic, speed="batch", **kw):
+def run(tmp_path, name, frame, bundle, reference, replay_synthetic, speed="batch", **kw):
     store = Store(tmp_path / name / "replay.duckdb")
-    snap = SnapshotStore(synthetic[0]) if speed != "batch" or kw.get("api") else None
+    snap = SnapshotStore(replay_synthetic[0]) if speed != "batch" or kw.get("api") else None
     r = Replay(cfg=kw.pop("cfg", cfg_for(frame)), frame=frame, champion=bundle, store=store,
                references={bundle.bundle_id: reference}, speed=speed, snapshot=snap,
                sleep=lambda s: None, **kw)
@@ -70,24 +70,24 @@ def run(tmp_path, name, frame, bundle, reference, synthetic, speed="batch", **kw
     return r, store, snap
 
 
-def test_batch_equals_serving_path_exactly(tmp_path, frame, bundle, reference, synthetic):
-    _, a, _ = run(tmp_path, "batch", frame, bundle, reference, synthetic, "batch")
-    _, b, snap = run(tmp_path, "demo", frame, bundle, reference, synthetic, "demo")
+def test_batch_equals_serving_path_exactly(tmp_path, frame, bundle, reference, replay_synthetic):
+    _, a, _ = run(tmp_path, "batch", frame, bundle, reference, replay_synthetic, "batch")
+    _, b, snap = run(tmp_path, "demo", frame, bundle, reference, replay_synthetic, "demo")
     sa, sb = a.scores()[COMPARE], b.scores()[COMPARE]
     assert len(sa) == len(frame)
     pd.testing.assert_frame_equal(sa, sb, check_exact=True)
     snap.close()
 
 
-def test_alert_is_the_frozen_threshold_rule(tmp_path, frame, bundle, reference, synthetic):
-    _, s, _ = run(tmp_path, "rule", frame, bundle, reference, synthetic)
+def test_alert_is_the_frozen_threshold_rule(tmp_path, frame, bundle, reference, replay_synthetic):
+    _, s, _ = run(tmp_path, "rule", frame, bundle, reference, replay_synthetic)
     sc = s.scores()
     assert (sc["alert"] == (sc["probability_raw"] >= 0.2940968658100669)).all()
 
 
-def test_expected_alert_count_is_enforced(tmp_path, frame, bundle, reference, synthetic):
+def test_expected_alert_count_is_enforced(tmp_path, frame, bundle, reference, replay_synthetic):
     with pytest.raises(StopCondition, match="S4"):
-        run(tmp_path, "s4", frame, bundle, reference, synthetic,
+        run(tmp_path, "s4", frame, bundle, reference, replay_synthetic,
             cfg=cfg_for(frame, expected_champion_alerts=10_000))
 
 
@@ -97,8 +97,8 @@ def test_wrong_champion_is_refused(tmp_path, frame, bundle, reference):
                store=Store(tmp_path / "x.duckdb"), references={})
 
 
-def test_resume_after_a_stop_gives_the_same_rows(tmp_path, frame, bundle, reference, synthetic):
-    _, full, _ = run(tmp_path, "full", frame, bundle, reference, synthetic)
+def test_resume_after_a_stop_gives_the_same_rows(tmp_path, frame, bundle, reference, replay_synthetic):
+    _, full, _ = run(tmp_path, "full", frame, bundle, reference, replay_synthetic)
     days = sorted(pd.to_datetime(frame["trans_ts"]).dt.normalize().unique())
     stop_at = pd.Timestamp(days[len(days) // 2]) + pd.Timedelta(hours=12)
 
@@ -118,8 +118,8 @@ def test_resume_after_a_stop_gives_the_same_rows(tmp_path, frame, bundle, refere
     assert len(full.monitoring()) == len(store.monitoring())
 
 
-def test_labels_are_never_visible_before_release(tmp_path, frame, bundle, reference, synthetic):
-    _, s, _ = run(tmp_path, "labels", frame, bundle, reference, synthetic)
+def test_labels_are_never_visible_before_release(tmp_path, frame, bundle, reference, replay_synthetic):
+    _, s, _ = run(tmp_path, "labels", frame, bundle, reference, replay_synthetic)
     t0 = frame["trans_ts"].min()
     assert len(s.labels_as_of(t0 + pd.Timedelta(days=2) - pd.Timedelta(seconds=1))) == 0
     got = s.labels_as_of(t0 + pd.Timedelta(days=2))
@@ -144,8 +144,8 @@ def test_label_leak_is_detected(tmp_path):
         s.labels_as_of(pd.Timestamp("2020-10-02"))
 
 
-def test_monitoring_uses_only_released_labels(tmp_path, frame, bundle, reference, synthetic):
-    _, s, _ = run(tmp_path, "mon", frame, bundle, reference, synthetic)
+def test_monitoring_uses_only_released_labels(tmp_path, frame, bundle, reference, replay_synthetic):
+    _, s, _ = run(tmp_path, "mon", frame, bundle, reference, replay_synthetic)
     for row in s.monitoring().itertuples():
         m = json.loads(row.metrics)
         as_of = pd.Timestamp(m["as_of"])
@@ -169,8 +169,8 @@ class FlakyApi:
         return res
 
 
-def test_fail_open_and_backlog_scored_after_recovery(tmp_path, frame, bundle, reference, synthetic):
-    snap = SnapshotStore(synthetic[0])
+def test_fail_open_and_backlog_scored_after_recovery(tmp_path, frame, bundle, reference, replay_synthetic):
+    snap = SnapshotStore(replay_synthetic[0])
     api = FlakyApi(bundle, snap)
     days = sorted(pd.to_datetime(frame["trans_ts"]).dt.normalize().unique())
     down_at, up_at = pd.Timestamp(days[2]), pd.Timestamp(days[4])
@@ -193,7 +193,7 @@ def test_fail_open_and_backlog_scored_after_recovery(tmp_path, frame, bundle, re
     expected_late = ((frame["trans_ts"] >= down_at) & (frame["trans_ts"] < up_at)).sum()
     assert len(late) == expected_late > 0
     assert (pd.to_datetime(late["scored_at"]) >= up_at).all()
-    _, ref_store, s2 = run(tmp_path, "ref", frame, bundle, reference, synthetic, "demo")
+    _, ref_store, s2 = run(tmp_path, "ref", frame, bundle, reference, replay_synthetic, "demo")
     a = sc.set_index("trans_num")[["raw_score", "alert", "reasons"]].sort_index()
     b = ref_store.scores().set_index("trans_num")[["raw_score", "alert", "reasons"]].sort_index()
     pd.testing.assert_frame_equal(a, b)                            # late scores = normal scores
@@ -201,8 +201,8 @@ def test_fail_open_and_backlog_scored_after_recovery(tmp_path, frame, bundle, re
     s2.close()
 
 
-def test_dashboard_connection_cannot_write(tmp_path, frame, bundle, reference, synthetic):
-    _, s, _ = run(tmp_path, "ro", frame, bundle, reference, synthetic)
+def test_dashboard_connection_cannot_write(tmp_path, frame, bundle, reference, replay_synthetic):
+    _, s, _ = run(tmp_path, "ro", frame, bundle, reference, replay_synthetic)
     s.close()
     con = open_read_only(tmp_path / "ro" / "replay.duckdb")
     with pytest.raises(duckdb.Error):

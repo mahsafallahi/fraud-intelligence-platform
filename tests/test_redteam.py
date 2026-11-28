@@ -86,11 +86,11 @@ def synthetic_raw(frame):
     return frame[attacks.RAW_FIELDS]
 
 
-def test_identity_copy_equals_snapshot_and_scores_equal_batch(tmp_path, frame, synthetic):
+def test_identity_copy_equals_snapshot_and_scores_equal_batch(tmp_path, frame, replay_synthetic):
     bundle = load_bundle(BUNDLE_DIR)
     targets = np.ones(len(frame), dtype=bool)
-    s = score_attacked(None, synthetic_raw(frame), targets, synthetic[0], tmp_path, bundle)
-    assert history_difference(synthetic[0], tmp_path / "identity" / "serving.duckdb") == 0
+    s = score_attacked(None, synthetic_raw(frame), targets, replay_synthetic[0], tmp_path, bundle)
+    assert history_difference(replay_synthetic[0], tmp_path / "identity" / "serving.duckdb") == 0
     hist = frame.drop(columns=["merch_lat", "merch_long", "is_fraud", "gender"])
     b = score_batch(bundle, hist, targets)
     b["trans_num"] = frame["trans_num"].to_numpy()
@@ -99,27 +99,27 @@ def test_identity_copy_equals_snapshot_and_scores_equal_batch(tmp_path, frame, s
         assert (got[k].to_numpy() == b[k].to_numpy()).all(), k
 
 
-def test_attacked_copy_replaces_only_the_targets(tmp_path, frame, synthetic):
+def test_attacked_copy_replaces_only_the_targets(tmp_path, frame, replay_synthetic):
     bundle = load_bundle(BUNDLE_DIR)
     targets = (frame["amt"] > 136.33).to_numpy()
     assert 0 < targets.sum() < len(frame)
-    base = score_attacked(None, synthetic_raw(frame), targets, synthetic[0], tmp_path, bundle)
-    att = score_attacked("R2a", synthetic_raw(frame), targets, synthetic[0], tmp_path, bundle)
+    base = score_attacked(None, synthetic_raw(frame), targets, replay_synthetic[0], tmp_path, bundle)
+    att = score_attacked("R2a", synthetic_raw(frame), targets, replay_synthetic[0], tmp_path, bundle)
     assert set(att["origin"]) == set(frame.loc[targets, "trans_num"])
     assert (att["amt"] < 136.33).all()
-    assert history_difference(synthetic[0], tmp_path / "R2a" / "serving.duckdb") == (
+    assert history_difference(replay_synthetic[0], tmp_path / "R2a" / "serving.duckdb") == (
         targets.sum() + len(att))           # originals removed, pieces added
     m = attack_metrics(base, att, n_boot=50)
     assert m["targets"] == int(targets.sum()) and m["attacked_rows"] == len(att)
     assert set(m) >= {"recall_drop", "dollar_recall_drop", "material"}
 
 
-def test_the_serving_snapshot_itself_is_never_modified(tmp_path, synthetic):
+def test_the_serving_snapshot_itself_is_never_modified(tmp_path, replay_synthetic):
     with pytest.raises(RedTeamError, match="never modified"):
-        build_attacked_snapshot(synthetic[0], synthetic[0], pd.DataFrame(), pd.DataFrame())
+        build_attacked_snapshot(replay_synthetic[0], replay_synthetic[0], pd.DataFrame(), pd.DataFrame())
 
 
-def test_unknown_original_rows_are_refused(tmp_path, frame, synthetic):
+def test_unknown_original_rows_are_refused(tmp_path, frame, replay_synthetic):
     raw = synthetic_raw(frame).iloc[:1].assign(amt=12345.67)
     with pytest.raises(RedTeamError, match="match"):
-        build_attacked_snapshot(synthetic[0], tmp_path / "x.duckdb", raw, raw)
+        build_attacked_snapshot(replay_synthetic[0], tmp_path / "x.duckdb", raw, raw)
