@@ -81,6 +81,7 @@ class Replay:
     sleep: object = None
     jobs: list = field(default_factory=list)   # (timestamp, name, fn(replay, now))
     challenger: Bundle | None = None
+    challenger_since: pd.Timestamp | None = None
     pending: list = field(default_factory=list)
 
     def __post_init__(self):
