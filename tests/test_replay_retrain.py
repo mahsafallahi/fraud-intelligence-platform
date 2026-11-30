@@ -220,3 +220,19 @@ def test_retrain_shadow_and_decision_end_to_end(tmp_path, monkeypatch):
     thr = {b: load_bundle(tmp_path / "bundles" / b).threshold for b in set(sc["bundle_id"])}
     assert (sc["alert"] == (sc["probability_raw"] >= sc["bundle_id"].map(thr))).all()
     store.close()
+
+
+def test_challenger_bundle_serves_model_info_through_the_api(tmp_path, replay_synthetic):
+    """A promoted challenger must work in the real API, /model-info included (it reads manifest['mlflow'])."""
+    from fastapi.testclient import TestClient
+
+    from src.api.main import create_app
+
+    t = train_challenger(big_frame(), "2020-10-15", 14, k=20, params=SMALL)
+    path = export_bundle(t, tmp_path, "F_challenger")
+    app = create_app(path, replay_synthetic[0])
+    try:
+        r = TestClient(app).get("/model-info")
+        assert r.status_code == 200 and r.json()["bundle_id"] == path.name
+    finally:
+        app.state.store.close()

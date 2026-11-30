@@ -170,6 +170,8 @@ def export_bundle(t: Trained, out_root: Path, model_name: str) -> Path:
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "export": {"git_commit": _git("rev-parse", "--short", "HEAD"), "git_dirty": bool(_git("status", "--porcelain"))},
         "training": t.info,
+        # the API's /model-info returns manifest["mlflow"]; a replay challenger is not logged
+        "mlflow": {"note": "not logged to MLflow; trained by the Phase 8 replay (see training)"},
         "versions": {"lightgbm": lgb.__version__, "python": platform.python_version()},
     })
     final = Path(out_root) / bid
