@@ -233,6 +233,33 @@ class FlakyApi:
         return res
 
 
+def test_outage_inside_one_day_is_scored_late_not_left_unscored(tmp_path, frame, bundle, reference,
+                                                                 replay_synthetic):
+    """Round-2 bug: when the outage started and ended on the same day, the late score and the
+    `unscored` row were in one write and the `unscored` row was kept."""
+    snap = SnapshotStore(replay_synthetic[0])
+    api = FlakyApi(bundle, snap)
+    day = frame.groupby(pd.to_datetime(frame["trans_ts"]).dt.normalize()).size().idxmax()
+    rows = frame[pd.to_datetime(frame["trans_ts"]).dt.normalize() == day].sort_values("trans_ts")
+    down_at, up_at = pd.Timestamp(rows["trans_ts"].iloc[1]), pd.Timestamp(rows["trans_ts"].iloc[-1])
+
+    def go_down(replay, now):
+        api.down = True
+
+    def come_back(replay, now):
+        api.down = False
+
+    store = Store(tmp_path / "intraday" / "replay.duckdb")
+    Replay(cfg=cfg_for(frame), frame=frame, champion=bundle, store=store, references={bundle.bundle_id: reference},
+           speed="demo", snapshot=snap, api=api, sleep=lambda s: None,
+           jobs=[(down_at, "down", go_down), (up_at, "up", come_back)]).run()
+    sc = store.scores()
+    snap.close()
+    late = sc[sc["status"] == "scored_late"]
+    assert len(sc) == len(frame) and (sc["status"] == "unscored").sum() == 0
+    assert len(late) == ((frame["trans_ts"] >= down_at) & (frame["trans_ts"] < up_at)).sum() > 0
+
+
 def test_fail_open_and_backlog_scored_after_recovery(tmp_path, frame, bundle, reference, replay_synthetic):
     snap = SnapshotStore(replay_synthetic[0])
     api = FlakyApi(bundle, snap)

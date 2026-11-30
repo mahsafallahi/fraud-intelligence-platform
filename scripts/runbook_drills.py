@@ -124,10 +124,20 @@ class Api:
         self.stop()
         raise SystemExit("API did not become healthy")
 
-    def stop(self):
+    def stop(self, wait=60):
+        """Kill the whole process tree (the venv's python.exe starts a second process on
+        Windows) and wait until the port is free (fixed in round 2: a child kept listening)."""
         if self.proc is not None and self.proc.poll() is None:
-            self.proc.terminate()
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], capture_output=True, timeout=60)
+            else:
+                self.proc.terminate()
             self.proc.wait(timeout=30)
+        t0 = time.time()
+        while not free(PORT) and time.time() - t0 < wait:
+            time.sleep(0.5)
+        if not free(PORT):
+            raise SystemExit(f"port {PORT} still busy after stopping the API")
         if getattr(self, "log", None):
             self.log.close()
 

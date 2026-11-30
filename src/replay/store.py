@@ -82,7 +82,10 @@ class Store:
     def write_scores(self, rows: pd.DataFrame):
         if rows.empty:
             return
-        df = rows.reindex(columns=SCORE_COLUMNS)
+        # The latest row per (transaction, role) wins inside one write: a transaction scored
+        # late after an outage on the same day replaces its `unscored` row (fixed in round 2;
+        # DuckDB's INSERT OR REPLACE keeps the first of two equal keys in one batch).
+        df = rows.reindex(columns=SCORE_COLUMNS).drop_duplicates(["trans_num", "role"], keep="last")
         for c in ("category", "channel"):
             df[c] = pd.Series([None if pd.isna(v) else str(v) for v in df[c]], index=df.index, dtype="object")
         self.con.register("new_scores", df)
