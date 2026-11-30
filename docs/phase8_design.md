@@ -867,6 +867,21 @@ unchanged).
 
 ---
 
+## Round 2 notes (2026-11-30 to 2026-12-01)
+
+Results: `docs/phase8_results.md`; runbook: `docs/runbook.md`. No threshold, rule, date or
+seed changed. Deviations from the design or from round 1, each with its reason:
+
+| # | Deviation | Reason |
+|---|---|---|
+| 1 | S4's 969 count applies to model F's rows only; a full run with promotions checks every alert row by row against its own bundle's threshold | S4 is about F's quarter; the count over mixed champions would have stopped every run with a promotion. F's 969 is checked by the champion-only replay (`--champion-only`) |
+| 2 | Four engine and monitoring bugs fixed during the runs (batch jobs a day late, drift against the wrong reference after a promotion, stale registry rows on rerun, an outage within one day left unscored), plus a missing `mlflow` key in challenger manifests | Each shown, tested on the old code, proven on pre-test data; affected runs repeated. Two promotion decisions changed (results §8) |
+| 3 | The red-team script stops when the identity test fails and measures the pre-registered drift expectation per attack | Both were in the pre-registration but not yet in the round-1 script |
+| 4 | Drills use validation day 2020-09-16 and a pre-test challenger (dry retrain at 2020-09-15) | Pre-test data only; the worse-model drill uses the primary run's C1 dates as pre-registered |
+| 5 | On Windows the drills stop the API by killing its process tree | The venv's `python.exe` starts a child process that kept the port |
+
+---
+
 ## Decisions of 2026-11-27 (user, on the eight open questions)
 
 | # | Question | Decision | Where |
