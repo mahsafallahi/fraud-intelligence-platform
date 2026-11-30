@@ -91,6 +91,19 @@ def test_expected_alert_count_is_enforced(tmp_path, frame, bundle, reference, re
             cfg=cfg_for(frame, expected_champion_alerts=10_000))
 
 
+def test_expected_count_applies_to_the_preregistered_champion_only(tmp_path, frame, bundle, reference,
+                                                                   replay_synthetic):
+    """After a promotion the champion rows mix two bundles; S4 counts F's quarter only."""
+    r, s, _ = run(tmp_path, "s4b", frame, bundle, reference, replay_synthetic)
+    n = int(s.scores()["alert"].sum())
+    r.cfg = r.cfg.__class__(**{**r.cfg.__dict__, "expected_champion_alerts": n + 1})
+    with pytest.raises(StopCondition, match="S4"):
+        r.check_champion_alerts()                     # F only: the count is checked
+    s.con.execute("update scores set bundle_id = 'other' where trans_num = (select min(trans_num) from scores)")
+    r.bundles["other"] = bundle
+    r.check_champion_alerts()                         # after a promotion: not checked, rows still are
+
+
 def test_wrong_champion_is_refused(tmp_path, frame, bundle, reference):
     with pytest.raises(StopCondition, match="pre-registration"):
         Replay(cfg=Config(champion_threshold=0.5), frame=frame, champion=bundle,

@@ -60,6 +60,8 @@ def main(argv=None) -> dict:
     ap.add_argument("--api-url", help="score through a running API (fail-open on outages)")
     ap.add_argument("--out", help="output folder name under data/replay/")
     ap.add_argument("--no-resume", action="store_true")
+    ap.add_argument("--champion-only", action="store_true",
+                    help="no retraining or decisions: F alone over the window (stop condition S4)")
     args = ap.parse_args(argv)
 
     cfg = config_for(args)
@@ -71,10 +73,11 @@ def main(argv=None) -> dict:
     runs = []
     windows = [(cfg.start, cfg.end)] if not args.days else [
         (str(pd.Timestamp(d)), str(pd.Timestamp(d) + pd.Timedelta(days=1, seconds=-1))) for d in args.days]
-    out = OUT_ROOT / (args.out or f"{cfg.run}-{args.speed}{'-days' if args.days else ''}")
+    suffix = ("-days" if args.days else "") + ("-champion" if args.champion_only else "")
+    out = OUT_ROOT / (args.out or f"{cfg.run}-{args.speed}{suffix}")
     store = Store(out / "replay.duckdb")
     # the serving snapshot: the scoring path in demo / live, and the parity gate of every promotion
-    full_run = not args.dry_run_validation and not args.days
+    full_run = not args.dry_run_validation and not args.days and not args.champion_only
     snapshot = (SnapshotStore(SERVING_DB)
                 if (args.speed in ("demo", "live") and not args.api_url) or full_run else None)
     jobs = make_jobs(cfg, out / "bundles", snapshot) if full_run else []

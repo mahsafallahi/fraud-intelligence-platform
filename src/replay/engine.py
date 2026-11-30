@@ -237,9 +237,14 @@ class Replay:
     def check_champion_alerts(self) -> None:
         s = self.store.scores("champion")
         s = s[s["status"] != "unscored"]
-        thr = s["bundle_id"].map({b.bundle_id: b.threshold for b in self.bundles.values()})
+        thr = s["bundle_id"].map({k: b.threshold for k, b in self.bundles.items()})
         if thr.isna().any() or not (s["alert"] == (s["probability_raw"] >= thr)).all():
             raise StopCondition("an alert differs from probability_raw >= threshold")
+        # S4 is about model F's quarter: the count applies to the pre-registered champion's
+        # rows only, so a promotion later in the run does not stop it (the champion-only
+        # replay checks the full 969)
         exp = self.cfg.expected_champion_alerts
-        if exp is not None and int(s["alert"].sum()) != exp:
-            raise StopCondition(f"champion alerts {int(s['alert'].sum())} != expected {exp} (S4)")
+        f_rows = s[s["bundle_id"] == self.cfg.champion_bundle_id]
+        promoted = len(f_rows) < len(s)
+        if exp is not None and not promoted and int(f_rows["alert"].sum()) != exp:
+            raise StopCondition(f"champion alerts {int(f_rows['alert'].sum())} != expected {exp} (S4)")
