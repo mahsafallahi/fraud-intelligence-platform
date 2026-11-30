@@ -104,6 +104,57 @@ def test_expected_count_applies_to_the_preregistered_champion_only(tmp_path, fra
     r.check_champion_alerts()                         # after a promotion: not checked, rows still are
 
 
+def test_drift_after_a_promotion_uses_the_rows_and_reference_of_the_model_that_scored_them(
+        tmp_path, frame, bundle, reference, replay_synthetic):
+    """Round-2 bug: after a promotion at 00:00 the monitoring of the previous day compared the
+    old champion's scores with the new champion's reference."""
+    from src.monitoring.daily import monitor_day
+    _, s, _ = run(tmp_path, "promo", frame, bundle, reference, replay_synthetic)
+    days = sorted(pd.to_datetime(frame["trans_ts"]).dt.normalize().unique())
+    switch = pd.Timestamp(days[-2])
+    s.con.execute("update scores set bundle_id = 'new' where day >= ?", [switch.date()])
+    shifted = json.loads(json.dumps(reference))
+    shifted["variables"]["score"]["shares"] = list(reversed(shifted["variables"]["score"]["shares"]))
+    refs = {bundle.bundle_id: reference, "new": shifted}
+    cfg = cfg_for(frame)
+    before, _ = monitor_day(s, switch - pd.Timedelta(days=1), refs, cfg, days[0])
+    plain, _ = monitor_day(s, switch - pd.Timedelta(days=1), {bundle.bundle_id: reference}, cfg, days[0])
+    assert before["psi_bundle"] == bundle.bundle_id and before["score_psi_daily"] == plain["score_psi_daily"]
+    after, _ = monitor_day(s, switch, refs, cfg, days[0])
+    assert after["psi_bundle"] == "new" and after["score_psi_7d"] is None   # restarts after the switch
+    with pytest.raises(KeyError, match="no PSI reference"):
+        monitor_day(s, switch, {bundle.bundle_id: reference}, cfg, days[0])
+
+
+def test_jobs_take_effect_at_their_time_in_batch_as_in_the_serving_path(tmp_path, frame, bundle, reference,
+                                                                         replay_synthetic):
+    """Round-2 bug: in batch speed a job at 00:00 took effect only the next day."""
+    days = sorted(pd.to_datetime(frame["trans_ts"]).dt.normalize().unique())
+    at_midnight = pd.Timestamp(days[2])
+    day3 = frame[pd.to_datetime(frame["trans_ts"]).dt.normalize() == pd.Timestamp(days[3])]
+    mid_day = pd.Timestamp(day3["trans_ts"].sort_values().iloc[len(day3) // 2])
+
+    def add_shadow(replay, now):            # the same model in shadow, from midnight
+        replay.challengers["C1"] = (bundle, now)
+
+    def drop_shadow(replay, now):           # removed in the middle of a day
+        del replay.challengers["C1"]
+
+    jobs = [(at_midnight, "2-retrain-C1", add_shadow), (mid_day, "1-decision-C1", drop_shadow)]
+    stores = {}
+    for speed in ("batch", "demo"):
+        _, s, snap = run(tmp_path, f"jobs-{speed}", frame, bundle, reference, replay_synthetic, speed,
+                         jobs=list(jobs))
+        stores[speed] = s.scores("challenger-C1")[COMPARE]
+        if snap is not None:
+            snap.close()
+    ch = stores["batch"]
+    t = pd.to_datetime(s.scores("challenger-C1")["trans_ts"])
+    assert t.min() >= at_midnight and (t.dt.normalize() == at_midnight).any()   # same day as the job
+    assert (t < mid_day).all()                                                  # stopped mid-day
+    pd.testing.assert_frame_equal(ch, stores["demo"], check_exact=True)
+
+
 def test_wrong_champion_is_refused(tmp_path, frame, bundle, reference):
     with pytest.raises(StopCondition, match="pre-registration"):
         Replay(cfg=Config(champion_threshold=0.5), frame=frame, champion=bundle,

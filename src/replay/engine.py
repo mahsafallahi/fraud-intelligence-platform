@@ -131,11 +131,11 @@ class Replay:
         rows = self.frame[(self.day_of == day) & (self.frame["trans_ts"] >= self.start)]
         rows = rows.sort_values(["trans_ts", "trans_num"], kind="stable")
         monitor_previous = day > self.start.normalize()
-        batch_scores = None
-        if self.mode == "batch":
-            batch_scores = {}
-            for r in self.score_day_batch(day, rows):
-                batch_scores.setdefault(r["trans_num"], []).append(r)
+        # Batch scores are computed lazily, with the models in place when the transaction
+        # arrives: a job at 00:00 (retraining, promotion) applies to that same day, and a job
+        # later in the day triggers a new batch for the rest of it (fixed in round 2: the
+        # day's batch used to be computed before the day's jobs ran).
+        batch_scores, batch_roles = None, None
         out = []
         for ev in day_events(day, rows, self.jobs, monitor_previous):
             self.clock.advance_to(max(ev.ts, self.clock.now))
@@ -145,7 +145,12 @@ class Replay:
                 self.monitor(ev.payload, ev.ts)
             else:
                 out.extend(self.drain_pending())
-                if batch_scores is not None:
+                if self.mode == "batch":
+                    roles = [(name, b.bundle_id) for name, b in self._roles()]
+                    if roles != batch_roles:
+                        batch_scores, batch_roles = {}, roles
+                        for r in self.score_day_batch(day, rows):
+                            batch_scores.setdefault(r["trans_num"], []).append(r)
                     out.extend(batch_scores.get(rows.loc[ev.payload, "trans_num"], []))
                 else:
                     out.extend(self.score_now(rows.loc[ev.payload]))
@@ -228,10 +233,9 @@ class Replay:
 
     # ---------------------------------------------------------- monitoring
     def monitor(self, day, as_of) -> None:
-        ref = self.references.get(self.champion.bundle_id)
-        if ref is None:
+        if self.champion.bundle_id not in self.references:
             raise StopCondition(f"no PSI reference for champion {self.champion.bundle_id[:12]}")
-        metrics, alarm_rows = monitor_day(self.store, day, ref, self.cfg, self.start)
+        metrics, alarm_rows = monitor_day(self.store, day, self.references, self.cfg, self.start)
         self.store.write_monitoring(day, as_of, metrics, alarm_rows)
 
     def check_champion_alerts(self) -> None:
