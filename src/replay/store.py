@@ -61,6 +61,12 @@ class Store:
         self.con = duckdb.connect(str(self.path))
         self.con.execute(DDL)
 
+    def reset(self):
+        """Empty every table: a run started with --no-resume must not inherit an earlier
+        run's registry rows (models, promotions), which a per-day delete does not touch."""
+        for table in ("scores", "labels", "monitoring_daily", "alarms", "models", "promotions", "replay_state"):
+            self.con.execute(f"delete from {table}")
+
     def close(self):
         self.con.close()
 

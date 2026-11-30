@@ -76,6 +76,8 @@ def main(argv=None) -> dict:
     suffix = ("-days" if args.days else "") + ("-champion" if args.champion_only else "")
     out = OUT_ROOT / (args.out or f"{cfg.run}-{args.speed}{suffix}")
     store = Store(out / "replay.duckdb")
+    if args.no_resume:
+        store.reset()               # a fresh run: no rows of an earlier run, registry included
     # the serving snapshot: the scoring path in demo / live, and the parity gate of every promotion
     full_run = not args.dry_run_validation and not args.days and not args.champion_only
     snapshot = (SnapshotStore(SERVING_DB)

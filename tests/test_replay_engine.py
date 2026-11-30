@@ -306,3 +306,11 @@ def test_resume_is_refused_after_a_scheduled_job(tmp_path, frame, bundle, refere
                references={bundle.bundle_id: reference}, jobs=[(job_at, "2-retrain-C1", lambda rp, now: None)])
     with pytest.raises(StopCondition, match="cannot resume"):
         r.run()
+
+
+def test_reset_empties_every_table_including_the_registry(tmp_path, frame, bundle, reference, replay_synthetic):
+    _, s, _ = run(tmp_path, "reset", frame, bundle, reference, replay_synthetic)
+    s.write_promotion("2020-10-02", "x", bundle.bundle_id, False, {"note": "earlier run"})
+    s.reset()
+    for table in ("scores", "labels", "monitoring_daily", "alarms", "models", "promotions", "replay_state"):
+        assert s.con.execute(f"select count(*) from {table}").fetchone()[0] == 0, table
