@@ -2,6 +2,15 @@
 
 End-to-end Data Engineering + Data Science + GenAI + MLOps project.
 
+## Decision intelligence: from score to decision
+A fraud score alone does not tell a bank what to do. The decision-intelligence layer of this project turns the score into decisions under real constraints:
+- **Who to review (decision rule):** a frozen alert threshold that produced about 10.5 alerts per day on the held-out quarter, within a review capacity of 12 per day, instead of an accuracy number.
+- **Whether an intervention pays off (decision experiment):** an A/B design for step-up verification, with honest power and the break-even checkout-abandonment rate (38–61%).
+- **When to change the decision (decision monitoring):** drift alarms, retraining and model-promotion rules written and pushed before the test quarter was replayed (Phase 8, in progress).
+- **Who acts on it (human in the loop):** an analyst alert queue with SHAP reasons and feedback buttons, and a one-page memo for a fraud-operations manager (Phase 8, in progress).
+
+The data pipeline and the fraud model are the foundation; the decision-intelligence layer is what turns them into action.
+
 ## Status
 🚧 Under active development — Phase 1 (Data Ingestion & Lake) in progress.
 
