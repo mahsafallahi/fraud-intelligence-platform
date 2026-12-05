@@ -89,8 +89,60 @@ the restart after C2's promotion); F2 `secs_since_prev` 11 days. No alarm.
 F stays champion all quarter: 969 alerts, and its monitoring is identical to §2.
 
 **Reading.** The 30-day delay leaves the challengers 16 days less recent data than the
-14-day run; C1 misses the dollar-recall bound by 0.0018 and C2 is clearly worse. The
-rule is applied as written.
+14-day run. **Sensitivity C1 fails by a narrow margin:** its dollar-recall lower bound is
+−0.0318 against the limit −0.03 (0.0018 short), with a point difference of −0.0094; every
+other check passes. C2 is clearly worse. The rule is applied as written; no margin was
+relaxed.
+
+### Bug 3 (midnight off-by-one): how it was found, both decision tables, which is official
+
+**How and when it was found.** After the first primary and sensitivity runs had finished
+and their decisions had been seen. The path, in order:
+1. Inspecting the sensitivity run's results, an **A1 alarm on 2020-12-01** appeared right
+   at the promotion time, where the F-only replay had none. Investigating it showed bug 4
+   (drift measured against the new champion's reference on the old champion's rows).
+2. To prove the bug-4 fix on pre-test data, a **check** was written
+   (`scripts/check_monitoring_promotion.py`: a forced promotion on 2020-09-01 in a
+   validation replay). The check **failed**: the rows of 09-01 were still scored by F.
+3. That exposed bug 3: in batch speed the day's scores were computed before the day's
+   00:00 jobs ran. Querying the two run stores confirmed it: the challengers shadowed from
+   10-16 and 11-16 instead of 10-15 and 11-15, and the promoted C1 served from 11-16
+   (primary) and 12-02 (sensitivity) instead of 11-15 and 12-01. The decisions also
+   divided the challenger's alerts by 17 days for a 16-day window.
+
+So the bug was found by a check (step 2), but the trigger was an anomaly in the results
+(step 1), and the fix was made **after** the first decisions were known. This is why the
+fix was held to the rule "show the bug, prove the fix on pre-test data": a test (batch
+speed must equal the serving path with jobs at midnight and mid-day) fails on the old
+code and passes on the new; the pre-test forced-promotion check passes; no threshold,
+rule, date or seed changed.
+
+**Decisions before the fix (superseded):**
+
+| Run | Decision | Window rows / fraud / fraud cards | Recall diff (95% CI) | Dollar-recall diff (95% CI) | Alerts/day | Gender growth | Result |
+|---|---|---|---|---|---|---|---|
+| Primary | C1 at 11-15 vs F | 35,663 / 158 / 19 | +0.0063 (0.000 to 0.022) | +0.0044 (−0.011 to 0.032) | 9.71 | −0.008 | promoted |
+| Primary | C2 at 12-15 vs C1 | 37,950 / 150 / 15 | −0.0067 (**−0.0323** to 0.016) | +0.0004 (−0.028 to 0.032) | 9.44 | +0.016 | not promoted |
+| Sensitivity | C1 at 12-01 vs F | 35,663 / 158 / 19 | +0.0063 (0.000 to 0.019) | +0.0001 (0.000 to 0.0003) | 9.71 | −0.008 | promoted |
+| Sensitivity | C2 at 12-31 vs C1 | 44,154 / 161 / 17 | −0.0497 (−0.088 to −0.016) | −0.0552 (−0.103 to −0.016) | 9.24 | −0.010 | not promoted |
+
+**Decisions after the fix (official):**
+
+| Run | Decision | Window rows / fraud / fraud cards | Recall diff (95% CI) | Dollar-recall diff (95% CI) | Alerts/day | Gender growth | Result |
+|---|---|---|---|---|---|---|---|
+| Primary | C1 at 11-15 vs F | 37,357 / 185 / 21 | +0.0054 (0.000 to 0.018) | +0.0038 (−0.010 to 0.025) | 11.24 | −0.007 | **promoted** |
+| Primary | C2 at 12-15 vs C1 | 40,662 / 156 / 15 | 0.0000 (−0.027 to 0.025) | +0.0078 (−0.023 to 0.043) | 9.81 | +0.027 | **promoted** |
+| Sensitivity | C1 at 12-01 vs F | 37,357 / 185 / 21 | 0.0000 (−0.015 to 0.014) | −0.0094 (**−0.0318** to 0.0002) | 11.18 | −0.028 | **not promoted** |
+| Sensitivity | C2 at 12-31 vs F | 46,866 / 167 / 17 | −0.0419 (−0.082 to −0.007) | −0.0469 (−0.092 to −0.006) | 9.59 | +0.004 | **not promoted** |
+
+**The post-fix version is official** because it is the one that follows the
+pre-registration: retraining at 2020-10-15 and 2020-11-15 and decisions at 00:00 of the
+pre-registered dates take effect at those times, exactly as the serving path (demo speed)
+already did. The pre-fix runs applied every job one day late, so their windows (from 10-16
+and 11-16) and their alerts-per-day denominators (17 days for 16 days of rows) were not
+the pre-registered ones. Two decisions changed (primary C2 → promoted; sensitivity C1 →
+not promoted); both versions are reported here, and the pre-fix outputs are kept in
+`data/replay/results/before_monitoring_fix/`.
 
 ## 4. Worse-model drill: PASS (S8)
 
@@ -101,6 +153,13 @@ of the primary run, judged on C1's shadow rows (37,357 rows, 185 fraud, 21 cards
 dollar-recall bound and the workload limit. 42 s.
 
 ## 5. Red team (frozen threshold): every attack is a material vulnerability
+
+**Baseline check.** The no-attack baseline (recall 0.8547, dollar recall 0.9357) equals the
+champion replay at the frozen threshold on the same 936 rows exactly: 800 of 936 fraud
+transactions alerted, dollar recall 0.9357 (both computed from the champion replay store
+and the labels). It is also Phase 4's frozen-threshold test figure (recall 0.855, dollar
+recall 0.936, `model_results.md` §12a). The identity test explains why: the baseline is
+the identity run, whose scores equal the champion replay's in every column.
 
 Targets: the 936 test-quarter fraud transactions of 94 cards; the 3 lowest training
 fraud-rate categories: `health_fitness`, `home`, `food_dining`. **Identity test first:
@@ -153,7 +212,7 @@ dollar recall 0.9357. 548 s.
 |---|---|---|---|---|
 | 1 | S4's 969 count was applied to every champion row, so a promotion would stop a full run | code review before the runs | count applies to F's rows only; unit test; validation dry run still 1,000 alerts | none (fixed before step 2) |
 | 2 | Challenger bundles had no `mlflow` key, so the API's `/model-info` would return 500 for a promoted challenger | rollback drill preparation | manifest note; test with the real app; rollback drill on a pre-test challenger | none on scores |
-| 3 | **Batch speed applied a 00:00 job (retraining, promotion) only the next day** | the monitoring proof (rows of 09-01 still scored by F) | scores computed after the day's jobs; test (batch = serving path with jobs at midnight and mid-day) fails on the old code; pre-test forced-promotion check PASS | **two decisions changed**: primary C2 not promoted → **promoted**; sensitivity C1 promoted → **not promoted** |
+| 3 | **Batch speed applied a 00:00 job (retraining, promotion) only the next day** | after the first runs' decisions were known: the sensitivity A1 anomaly led to bug 4, whose pre-test proof check failed (rows of 09-01 still scored by F); details in §3 | scores computed after the day's jobs; test (batch = serving path with jobs at midnight and mid-day) fails on the old code; pre-test forced-promotion check PASS | **two decisions changed**: primary C2 not promoted → **promoted**; sensitivity C1 promoted → **not promoted** |
 | 4 | **After a promotion, drift was measured with the new champion's reference on the old champion's rows** | sensitivity run: A1 on 12-01 from F's rows only | drift per scoring model, 7-day restart; pre-test check: 31 days identical, 08-31 0.00023 (old code 0.0032) | sensitivity: the A1 alarm on 12-01 and two A1w warnings disappear |
 | 5 | `--no-resume` kept an earlier run's registry rows | the first rerun | `Store.reset()`; test | registry tables only |
 | 6 | **An outage starting and ending on the same day left its transactions unscored** | service-down drill | latest row per key wins in one write; test fails on the old store | none on the replays (batch never writes a key twice); drill now PASS |
@@ -164,7 +223,24 @@ lower bound −0.0323); sensitivity C1 promoted (+0.0063, dollar bound 0.000) an
 promoted. Those runs scored the challengers from the day after their retraining and
 divided alerts by 17 days for a 16-day window (bug 3), so they are superseded.
 
-## 9. Wall-clock times
+## 9. Reported limitations (no rule is reinterpreted)
+
+1. **Slower detection at the tail on the test quarter.** The p90 time to the first alert
+   is **9.84 hours** on the test quarter vs **1.27 hours** on validation (median 0 in both).
+   Every test episode was detected and the dollars lost before the alert stay at 1.9% of
+   the episodes' fraud dollars, but a tenth of the episodes took up to about 10 hours. No
+   threshold or definition is changed because of it.
+2. **Unpredicted `secs_since_prev` warnings.** The pre-registration predicted a December
+   F2 warning on `card_txn_24h` only. F2 also fired on `secs_since_prev` on 16 December days
+   in F's quarter (12-09..12-20, 12-28..12-31; 11 days in the primary run). These are
+   warnings, not alarms; they are reported as they fired, not explained away, and the F2
+   threshold (0.10) is not changed.
+3. The rule decisions rest on 15–21 fraud cards per shadow window, so their intervals are
+   wide (as stated before the runs), and sensitivity C1 was decided by a 0.0018 margin.
+4. The test quarter was opened once in Phase 4; these are operations results on simulated
+   data, not a new unbiased estimate of model F.
+
+## 10. Wall-clock times
 
 | Run | Seconds |
 |---|---|
