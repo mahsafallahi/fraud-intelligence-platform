@@ -1,0 +1,74 @@
+# Streamlit config for the Phase 8 dashboard (run from the project root:
+#   .venv/Scripts/python.exe -m streamlit run dashboard/app.py
+# Streamlit reads this file from <working directory>/.streamlit/config.toml).
+
+[server]
+# Local only (like the API): the dashboard shows replay data and writes analyst feedback.
+address = "127.0.0.1"
+# Fonts are bundled in dashboard/static/fonts and served from the app (no Google Fonts call).
+enableStaticServing = true
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+# Vazirmatn carries Persian and Arabic and also Latin glyphs; English switches to Lato in
+# dashboard/ui.py. Both are declared below and served from app/static/.
+font = "Vazirmatn, Lato, sans-serif"
+headingFont = "Vazirmatn, Lato, sans-serif"
+baseRadius = "0.6rem"
+
+[[theme.fontFaces]]
+family = "Vazirmatn"
+url = "app/static/fonts/vazirmatn/Vazirmatn-Regular.woff2"
+weight = 400
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Vazirmatn"
+url = "app/static/fonts/vazirmatn/Vazirmatn-Medium.woff2"
+weight = 500
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Vazirmatn"
+url = "app/static/fonts/vazirmatn/Vazirmatn-Bold.woff2"
+weight = 700
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Lato"
+url = "app/static/fonts/lato/Lato-Regular.ttf"
+weight = 400
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Lato"
+url = "app/static/fonts/lato/Lato-Bold.ttf"
+weight = 700
+style = "normal"
+
+# Cool blue/grey palettes (Phase 8 round 3 design). Red/orange/green are status colours only.
+[theme.light]
+backgroundColor = "#F3F5F8"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#17212E"
+primaryColor = "#2B5C8A"
+redColor = "#B42318"
+orangeColor = "#9A4A00"
+greenColor = "#0B6B45"
+borderColor = "#D5DCE5"
+
+[theme.dark]
+backgroundColor = "#0E141C"
+secondaryBackgroundColor = "#16202C"
+textColor = "#E7EDF3"
+primaryColor = "#86B6E0"
+redColor = "#FF8A7A"
+orangeColor = "#F2B35A"
+greenColor = "#5FD3A0"
+borderColor = "#2A3645"

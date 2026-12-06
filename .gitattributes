@@ -17,3 +17,8 @@ models/** -text
 *.png     binary
 *.jpg     binary
 *.pdf     binary
+
+# Bundled dashboard fonts and their licence files: byte for byte (SHA-256 in SOURCES.md)
+dashboard/static/fonts/** -text
+*.woff2   binary
+*.ttf     binary
