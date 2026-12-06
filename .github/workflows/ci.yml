@@ -42,12 +42,13 @@ jobs:
             requirements-api.txt
             requirements-rag.txt
             requirements-mcp.txt
+            requirements-dashboard.txt
             constraints-ci.txt
 
       - name: Install dependencies
         # -c constraints-ci.txt: the full tested tree, exact versions (CI run 47515848302 got newer
         # transitive packages than the tested .venv); no warning filter is added, -W error stays
-        run: python -m pip install -r requirements-dev.txt -r requirements-api.txt -r requirements-rag.txt -r requirements-mcp.txt -c constraints-ci.txt
+        run: python -m pip install -r requirements-dev.txt -r requirements-api.txt -r requirements-rag.txt -r requirements-dashboard.txt -c constraints-ci.txt
 
       # corpus/ollama (Phase 7): need the downloaded documents or a local Ollama server
       - name: Unit tests (local-data and model tests deselected, warnings are errors)
