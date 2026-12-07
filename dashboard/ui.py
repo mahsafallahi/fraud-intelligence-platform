@@ -36,6 +36,8 @@ from pathlib import Path
 import streamlit as st
 from streamlit.runtime.scriptrunner_utils.script_run_context import get_script_run_ctx
 
+from dashboard.brand import BRAND_GRADIENT, GLOSSARY, PALETTE, STATUSES, TEXT_PAIRS  # noqa: F401  (re-exported)
+
 LANGS = ("fa", "en", "ar")
 LANG_LABELS = {"fa": "فارسی", "en": "English", "ar": "العربية"}
 RTL = {"fa", "ar"}
@@ -46,30 +48,6 @@ THEME_STORAGE_VERSION = 2
 PAGES = ("queue", "whatif", "fairness", "monitoring")
 I18N_DIR = Path(__file__).resolve().parent / "i18n"
 MASKED_FEATURES = ("age_band", "urban")          # D5: values never shown
-STATUSES = ("ok", "warning", "alarm")
-
-GLOSSARY = {
-    "fa": {"alert": "هشدار", "warning": "اخطار", "alarm": "زنگ خطر"},
-    "ar": {"alert": "تنبيه", "warning": "تحذير", "alarm": "إنذار"},
-    "en": {"alert": "alert", "warning": "warning", "alarm": "alarm"},
-}
-
-BRAND_GRADIENT = ("#FF5B7A", "#7B3FE4", "#4361FF")      # right -> left
-
-PALETTE = {
-    "light": {"page": "#E7E9F6", "card": "#F0F2FA", "raised": "#F0F2FA", "line": "#D3D6EA",
-              "text": "#0B0F2B", "muted": "#5A6083", "primary": "#4361FF", "on_primary": "#FFFFFF",
-              "ok": "#0B7A4B", "warning": "#A15C00", "alarm": "#C0262D", "on_status": "#FFFFFF"},
-    "dark": {"page": "#0B0F2B", "card": "#1B2150", "raised": "#232A62", "line": "#2F3778",
-             "text": "#F0F2FA", "muted": "#AEB3D9", "primary": "#7B8FFF", "on_primary": "#0B0F2B",
-             "ok": "#5FD3A0", "warning": "#F5B85C", "alarm": "#FF8C8C", "on_status": "#0B0F2B"},
-}
-
-# Colour pairs that appear as text on a background, checked at >= 4.5:1 by the tests.
-TEXT_PAIRS = (
-    [(fg, bg) for fg in ("text", "muted") for bg in ("page", "card", "raised")]
-    + [("on_primary", "primary")] + [("on_status", s) for s in STATUSES]
-)
 
 LRI, PDI = chr(0x2066), chr(0x2069)      # Unicode left-to-right isolate and its end
 ARABIC_LETTER = re.compile(f"[{chr(0x0600)}-{chr(0x06FF)}]")    # Persian and Arabic letters

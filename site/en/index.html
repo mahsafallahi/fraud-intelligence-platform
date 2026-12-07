@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Overview · Fraud intelligence platform</title>
+<link rel="stylesheet" href="../style.css">
+<script>
+(function () {
+  var langs = ["fa", "en", "ar"], here = document.documentElement.lang;
+  var want = new URLSearchParams(window.location.search).get("lang");
+  if (want && langs.indexOf(want) >= 0 && want !== here) {
+    window.location.replace("../" + want + "/" + (window.location.pathname.split("/").pop() || "index.html"));
+    return;
+  }
+  var root = document.documentElement, order = ["system", "light", "dark"];
+  function apply(v) { if (v === "system") { root.removeAttribute("data-theme"); } else { root.setAttribute("data-theme", v); } }
+  var saved = window.localStorage.getItem("fi-theme") || "system";
+  apply(saved);
+  window.addEventListener("DOMContentLoaded", function () {
+    var b = document.getElementById("theme");
+    function label(v) { b.textContent = b.dataset.label + ": " + b.dataset[v]; }
+    label(saved);
+    b.addEventListener("click", function () {
+      saved = order[(order.indexOf(saved) + 1) % 3];
+      window.localStorage.setItem("fi-theme", saved); apply(saved); label(saved);
+    });
+  });
+})();
+</script>
+</head>
+<body><div class="wrap">
+<header class="top"><nav class="pages"><a href="index.html" aria-current="page">Overview</a><a href="results.html">Results</a><a href="notes.html">Analyst notes</a><a href="limits.html">Limitations</a></nav><div class="controls"><a href="../fa/index.html" hreflang="fa" lang="fa">فارسی</a><a href="../en/index.html" hreflang="en" lang="en" aria-current="true">English</a><a href="../ar/index.html" hreflang="ar" lang="ar">العربية</a><button id="theme" type="button" data-label="Theme" data-system="System" data-light="Light" data-dark="Dark">Theme</button></div></header>
+<h1>Fraud intelligence platform</h1>
+<div class="brandline"></div>
+<p class="subtitle">A card-fraud project from raw data to decisions. All data is simulated.</p>
+
+<h2>Decision intelligence: from score to decision</h2><p>A fraud score alone does not tell a bank what to do. The decision-intelligence layer of this project turns the score into decisions under real constraints:</p><ul class="plain"><li><strong>Who to review (decision rule):</strong> a frozen threshold for fraud alerts that produced about 10.5 fraud alerts per day on the held-out quarter, within a review capacity of 12 per day, instead of an accuracy number.</li><li><strong>Whether an intervention pays off (decision experiment):</strong> an experiment design for an extra verification step, with honest statistical power and the break-even share of customers who abandon checkout (38% to 61%).</li><li><strong>When to change the decision (decision monitoring):</strong> drift alarms, retraining and rules for promoting a new model, written and published before the test quarter was replayed.</li><li><strong>Who acts on it (human in the loop):</strong> an analyst queue of fraud alerts with the reasons behind each one and verdict buttons, and a one-page memo for a fraud-operations manager.</li></ul><p>The data pipeline and the fraud model are the foundation; the decision-intelligence layer is what turns them into action.</p><h2>The model on the held-out test quarter</h2><div class="cards"><div class="card"><div class="label">Fraud alerts per day</div><div class="value">10.5</div><span class="chip chip-ok">within capacity 12</span><div class="asof">as of 2020-12-31</div><p class="tech" lang="en" dir="ltr">alerts/day at the frozen threshold, test quarter; docs/model_results.md §12a</p></div><div class="card"><div class="label">Share of fraud caught</div><div class="value">85.5%</div><span class="chip chip-ok">above minimum 70%</span><div class="asof">as of 2020-12-31</div><p class="tech" lang="en" dir="ltr">recall at the frozen threshold, test quarter; docs/model_results.md §12a</p></div><div class="card"><div class="label">Share of fraud money caught</div><div class="value">93.6%</div><span class="chip chip-ok">above minimum 70%</span><div class="asof">as of 2020-12-31</div><p class="tech" lang="en" dir="ltr">dollar recall at the frozen threshold, test quarter; docs/model_results.md §12a</p></div><div class="card"><div class="label">Fraud alerts that were fraud</div><div class="value">82.6%</div><span class="chip chip-ok">above the simple rule 8.2%</span><div class="asof">as of 2020-12-31</div><p class="tech" lang="en" dir="ltr">precision vs the night-and-amount rule (0.082); docs/model_results.md §12a</p></div></div><h2>Running the model for a quarter</h2><div class="cards"><div class="card"><div class="label">Fraud episodes detected</div><div class="value">93 / 93</div><span class="chip chip-ok">every episode detected</span><div class="asof">as of 2020-12-31</div><p class="tech" lang="en" dir="ltr">7-day fraud episodes detected by an alert, test quarter; docs/phase8_results.md §1</p></div><div class="card"><div class="label">Money lost before the first fraud alert</div><div class="value">$9,141.73</div><span class="chip chip-ok">1.9% of the episodes&#x27; fraud money</span><div class="asof">as of 2020-12-31</div><p class="tech" lang="en" dir="ltr">fraud $ strictly before the first alert, all episodes; docs/phase8_results.md §1</p></div><div class="card"><div class="label">Slowest tenth: hours to the first fraud alert</div><div class="value">9.84</div><span class="chip chip-warning">warning: slower than validation (1.27 hours)</span><div class="asof">as of 2020-12-31</div><p class="tech" lang="en" dir="ltr">p90 hours to the first alert: test 9.84, validation 1.27; docs/phase8_results.md §1</p></div><div class="card"><div class="label">Alarms during the quarter</div><div class="value">0</div><span class="chip chip-ok">no alarm; warnings only</span><div class="asof">as of 2020-12-31</div><p class="tech" lang="en" dir="ltr">champion replay, pre-registered alarms A1-A5: none fired; warnings A1w, F2; docs/phase8_results.md §2</p></div><div class="card"><div class="label">Adaptive attacks that hurt the model badly</div><div class="value">5 / 5</div><span class="chip chip-alarm">alarm: all five attacks</span><div class="asof">as of 2020-12-31</div><p class="tech" lang="en" dir="ltr">recall drop &gt;= 0.10 with CI lower bound &gt; 0 for R1-R4; docs/phase8_results.md §5</p></div><div class="card"><div class="label">New models promoted (14-day vs 30-day label delay)</div><div class="value">2 / 0</div><span class="chip chip-warning">warning: depends on the label delay</span><div class="asof">as of 2020-12-31</div><p class="tech" lang="en" dir="ltr">official decisions after the bug-3 fix: primary 2/2, sensitivity 0/2; docs/phase8_results.md §3</p></div></div>
+<footer><p>This is a static showcase: no live scoring, no downloadable data, no card or transaction identifiers.</p>
+<p><a href="https://github.com/mahsafallahi/fraud-intelligence-platform">Source code on GitHub</a></p></footer>
+</div></body>
+</html>

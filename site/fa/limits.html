@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>محدودیت‌ها · پلتفرم هوش تقلب</title>
+<link rel="stylesheet" href="../style.css">
+<script>
+(function () {
+  var langs = ["fa", "en", "ar"], here = document.documentElement.lang;
+  var want = new URLSearchParams(window.location.search).get("lang");
+  if (want && langs.indexOf(want) >= 0 && want !== here) {
+    window.location.replace("../" + want + "/" + (window.location.pathname.split("/").pop() || "index.html"));
+    return;
+  }
+  var root = document.documentElement, order = ["system", "light", "dark"];
+  function apply(v) { if (v === "system") { root.removeAttribute("data-theme"); } else { root.setAttribute("data-theme", v); } }
+  var saved = window.localStorage.getItem("fi-theme") || "system";
+  apply(saved);
+  window.addEventListener("DOMContentLoaded", function () {
+    var b = document.getElementById("theme");
+    function label(v) { b.textContent = b.dataset.label + ": " + b.dataset[v]; }
+    label(saved);
+    b.addEventListener("click", function () {
+      saved = order[(order.indexOf(saved) + 1) % 3];
+      window.localStorage.setItem("fi-theme", saved); apply(saved); label(saved);
+    });
+  });
+})();
+</script>
+</head>
+<body><div class="wrap">
+<header class="top"><nav class="pages"><a href="index.html">نمای کلی</a><a href="results.html">نتیجه‌ها</a><a href="notes.html">یادداشت‌های تحلیلگر</a><a href="limits.html" aria-current="page">محدودیت‌ها</a></nav><div class="controls"><a href="../fa/limits.html" hreflang="fa" lang="fa" aria-current="true">فارسی</a><a href="../en/limits.html" hreflang="en" lang="en">English</a><a href="../ar/limits.html" hreflang="ar" lang="ar">العربية</a><button id="theme" type="button" data-label="پوسته" data-system="سیستم" data-light="روشن" data-dark="تیره">پوسته</button></div></header>
+<h1>محدودیت‌ها</h1>
+<div class="brandline"></div>
+<p class="subtitle">پروژه‌ای درباره‌ی تقلب کارت، از داده‌ی خام تا تصمیم. همه‌ی داده‌ها شبیه‌سازی‌شده‌اند.</p>
+
+<ul class="plain"><li>همه‌ی داده‌ها با یک مولد عمومی شبیه‌سازی شده‌اند؛ هیچ چیز این‌جا مشتری واقعی را توصیف نمی‌کند.</li><li>سه‌ماهه‌ی آزمون یک بار برای ارزیابی مدل باز شد و بعد برای شبیه‌سازی عملیات بازپخش شد؛ بازپخش ارزیابی تازه و بی‌طرفانه نیست.</li><li>در سه‌ماهه‌ی آزمون، کندترین یک‌دهمِ دوره‌های تقلب 9.84 ساعت تا نخستین هشدار تقلب طول کشید، در برابر 1.27 ساعت در اعتبارسنجی.</li><li>هر پنج حمله‌ی سازگارشونده سهم تقلبِ کشف‌شده را بسیار پایین آوردند؛ پایش امتیازها چنین حمله‌هایی را نمی‌بیند و فقط برچسب‌های دیررس آن‌ها را نشان می‌دهند.</li><li>جایگزین شدن یا نشدن مدل تازه به دیر رسیدن برچسب‌ها بستگی دارد: دو جایگزینی با تأخیر 14 روزه، هیچ با 30 روزه.</li><li>تقلبِ روزانه و تقلب روی کارت‌های زنان کمتر از تقلب شبانه و تقلب روی کارت‌های مردان کشف می‌شود.</li><li>یادداشت‌های تحلیلگر را انسان بازبینی نکرده است.</li><li>داده‌ی واقعی هزینه وجود ندارد؛ رقم‌های پولی وابسته به هزینه فرض‌اند.</li><li>متن عربی با ترجمه‌ی ماشینی تهیه شده است.</li></ul>
+<footer><p>این یک نمایشگاه ایستاست: امتیازدهی زنده، داده‌ی قابل دانلود و شناسه‌ی کارت یا تراکنش ندارد.</p>
+<p><a href="https://github.com/mahsafallahi/fraud-intelligence-platform">کد منبع در گیت‌هاب</a></p></footer>
+</div></body>
+</html>

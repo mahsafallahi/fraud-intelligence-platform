@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>نمای کلی · پلتفرم هوش تقلب</title>
+<link rel="stylesheet" href="../style.css">
+<script>
+(function () {
+  var langs = ["fa", "en", "ar"], here = document.documentElement.lang;
+  var want = new URLSearchParams(window.location.search).get("lang");
+  if (want && langs.indexOf(want) >= 0 && want !== here) {
+    window.location.replace("../" + want + "/" + (window.location.pathname.split("/").pop() || "index.html"));
+    return;
+  }
+  var root = document.documentElement, order = ["system", "light", "dark"];
+  function apply(v) { if (v === "system") { root.removeAttribute("data-theme"); } else { root.setAttribute("data-theme", v); } }
+  var saved = window.localStorage.getItem("fi-theme") || "system";
+  apply(saved);
+  window.addEventListener("DOMContentLoaded", function () {
+    var b = document.getElementById("theme");
+    function label(v) { b.textContent = b.dataset.label + ": " + b.dataset[v]; }
+    label(saved);
+    b.addEventListener("click", function () {
+      saved = order[(order.indexOf(saved) + 1) % 3];
+      window.localStorage.setItem("fi-theme", saved); apply(saved); label(saved);
+    });
+  });
+})();
+</script>
+</head>
+<body><div class="wrap">
+<header class="top"><nav class="pages"><a href="index.html" aria-current="page">نمای کلی</a><a href="results.html">نتیجه‌ها</a><a href="notes.html">یادداشت‌های تحلیلگر</a><a href="limits.html">محدودیت‌ها</a></nav><div class="controls"><a href="../fa/index.html" hreflang="fa" lang="fa" aria-current="true">فارسی</a><a href="../en/index.html" hreflang="en" lang="en">English</a><a href="../ar/index.html" hreflang="ar" lang="ar">العربية</a><button id="theme" type="button" data-label="پوسته" data-system="سیستم" data-light="روشن" data-dark="تیره">پوسته</button></div></header>
+<h1>پلتفرم هوش تقلب</h1>
+<div class="brandline"></div>
+<p class="subtitle">پروژه‌ای درباره‌ی تقلب کارت، از داده‌ی خام تا تصمیم. همه‌ی داده‌ها شبیه‌سازی‌شده‌اند.</p>
+
+<h2>هوش تصمیم: از امتیاز تا تصمیم</h2><p>امتیاز تقلب به‌تنهایی به بانک نمی‌گوید چه کند. لایه‌ی هوش تصمیم در این پروژه امتیاز را با توجه به محدودیت‌های واقعی به تصمیم تبدیل می‌کند:</p><ul class="plain"><li><strong>چه چیزی بررسی شود (قاعده‌ی تصمیم):</strong> آستانه‌ای ثابت برای هشدار تقلب که در سه‌ماهه‌ی کنارگذاشته حدود 10.5 هشدار تقلب در روز داد، در حد ظرفیت بررسی 12 در روز؛ به جای یک عدد دقت.</li><li><strong>آیا یک اقدام می‌ارزد (آزمایش تصمیم):</strong> طرح آزمایشی برای یک مرحله‌ی تأیید اضافه، با توان آماری صادقانه و سهم سربه‌سری از مشتریانی که خرید را نیمه‌کاره رها می‌کنند (38 تا 61 درصد).</li><li><strong>چه وقت تصمیم عوض شود (پایش تصمیم):</strong> زنگ‌های خطر جابه‌جایی داده، آموزش دوباره و قاعده‌های جایگزینی مدل، که پیش از بازپخش سه‌ماهه‌ی آزمون نوشته و منتشر شدند.</li><li><strong>چه کسی اقدام می‌کند (انسان در حلقه):</strong> صفی از هشدارهای تقلب برای تحلیلگر با دلیل هر هشدار و دکمه‌های نظر، و یادداشتی یک‌صفحه‌ای برای مدیر عملیات تقلب.</li></ul><p>خط لوله‌ی داده و مدل تقلب پایه‌اند؛ لایه‌ی هوش تصمیم آن‌ها را به اقدام تبدیل می‌کند.</p><h2>مدل روی سه‌ماهه‌ی آزمونِ کنارگذاشته</h2><div class="cards"><div class="card"><div class="label">هشدار تقلب در روز</div><div class="value">10.5</div><span class="chip chip-ok">در حد ظرفیت ⁦12⁩</span><div class="asof">تا تاریخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">alerts/day at the frozen threshold, test quarter; docs/model_results.md §12a</p></div><div class="card"><div class="label">سهم تقلب‌های کشف‌شده</div><div class="value">85.5%</div><span class="chip chip-ok">بالاتر از کمینه‌ی ⁦70%⁩</span><div class="asof">تا تاریخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">recall at the frozen threshold, test quarter; docs/model_results.md §12a</p></div><div class="card"><div class="label">سهم پول تقلب که کشف شد</div><div class="value">93.6%</div><span class="chip chip-ok">بالاتر از کمینه‌ی ⁦70%⁩</span><div class="asof">تا تاریخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">dollar recall at the frozen threshold, test quarter; docs/model_results.md §12a</p></div><div class="card"><div class="label">هشدارهای تقلبی که واقعاً تقلب بودند</div><div class="value">82.6%</div><span class="chip chip-ok">بالاتر از قاعده‌ی ساده (⁦8.2%⁩)</span><div class="asof">تا تاریخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">precision vs the night-and-amount rule (0.082); docs/model_results.md §12a</p></div></div><h2>اجرای مدل در طول یک سه‌ماهه</h2><div class="cards"><div class="card"><div class="label">دوره‌های تقلبِ کشف‌شده</div><div class="value">93 / 93</div><span class="chip chip-ok">همه‌ی دوره‌ها کشف شدند</span><div class="asof">تا تاریخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">7-day fraud episodes detected by an alert, test quarter; docs/phase8_results.md §1</p></div><div class="card"><div class="label">پولِ ازدست‌رفته پیش از نخستین هشدار تقلب</div><div class="value">$9,141.73</div><span class="chip chip-ok">⁦1.9%⁩ از پول تقلبِ این دوره‌ها</span><div class="asof">تا تاریخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">fraud $ strictly before the first alert, all episodes; docs/phase8_results.md §1</p></div><div class="card"><div class="label">کندترین یک‌دهم: ساعت تا نخستین هشدار تقلب</div><div class="value">9.84</div><span class="chip chip-warning">اخطار: کندتر از اعتبارسنجی (⁦1.27⁩ ساعت)</span><div class="asof">تا تاریخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">p90 hours to the first alert: test 9.84, validation 1.27; docs/phase8_results.md §1</p></div><div class="card"><div class="label">زنگ‌های خطر در طول سه‌ماهه</div><div class="value">0</div><span class="chip chip-ok">بدون زنگ خطر؛ فقط اخطار</span><div class="asof">تا تاریخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">champion replay, pre-registered alarms A1-A5: none fired; warnings A1w, F2; docs/phase8_results.md §2</p></div><div class="card"><div class="label">حمله‌های سازگارشونده‌ای که به مدل آسیب جدی زدند</div><div class="value">5 / 5</div><span class="chip chip-alarm">زنگ خطر: هر پنج حمله</span><div class="asof">تا تاریخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">recall drop &gt;= 0.10 with CI lower bound &gt; 0 for R1-R4; docs/phase8_results.md §5</p></div><div class="card"><div class="label">مدل‌های تازه‌ی جایگزین‌شده (تأخیر برچسب 14 روز در برابر 30 روز)</div><div class="value">2 / 0</div><span class="chip chip-warning">اخطار: به تأخیر برچسب بستگی دارد</span><div class="asof">تا تاریخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">official decisions after the bug-3 fix: primary 2/2, sensitivity 0/2; docs/phase8_results.md §3</p></div></div>
+<footer><p>این یک نمایشگاه ایستاست: امتیازدهی زنده، داده‌ی قابل دانلود و شناسه‌ی کارت یا تراکنش ندارد.</p>
+<p><a href="https://github.com/mahsafallahi/fraud-intelligence-platform">کد منبع در گیت‌هاب</a></p></footer>
+</div></body>
+</html>

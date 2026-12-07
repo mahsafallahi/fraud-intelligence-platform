@@ -1,0 +1,17 @@
+{
+ "card.alerts_per_day": "alerts/day at the frozen threshold, test quarter; docs/model_results.md §12a",
+ "card.recall": "recall at the frozen threshold, test quarter; docs/model_results.md §12a",
+ "card.dollar_recall": "dollar recall at the frozen threshold, test quarter; docs/model_results.md §12a",
+ "card.precision": "precision vs the night-and-amount rule (0.082); docs/model_results.md §12a",
+ "card.detected": "7-day fraud episodes detected by an alert, test quarter; docs/phase8_results.md §1",
+ "card.lost": "fraud $ strictly before the first alert, all episodes; docs/phase8_results.md §1",
+ "card.p90": "p90 hours to the first alert: test 9.84, validation 1.27; docs/phase8_results.md §1",
+ "card.alarms": "champion replay, pre-registered alarms A1-A5: none fired; warnings A1w, F2; docs/phase8_results.md §2",
+ "card.redteam": "recall drop >= 0.10 with CI lower bound > 0 for R1-R4; docs/phase8_results.md §5",
+ "card.promotion": "official decisions after the bug-3 fix: primary 2/2, sensitivity 0/2; docs/phase8_results.md §3",
+ "chart.models": "recall and dollar recall at thresholds frozen on validation; docs/model_results.md §12a",
+ "chart.ttd": "median / p90 hours to the first alert; docs/phase8_results.md §1",
+ "chart.redteam": "recall per original fraud transaction at the frozen threshold, 936 test fraud rows; docs/phase8_results.md §5",
+ "chart.promo": "paired card bootstrap, 500 draws; recall-diff lower bound >= -0.03 required; docs/phase8_results.md §3",
+ "notes": "Phase 7 deterministic baseline, model {model}, index {index}, generated {date}; not human-audited (docs/phase8_results.md §11)"
+}

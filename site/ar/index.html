@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>نظرة عامة · منصة استخبارات الاحتيال</title>
+<link rel="stylesheet" href="../style.css">
+<script>
+(function () {
+  var langs = ["fa", "en", "ar"], here = document.documentElement.lang;
+  var want = new URLSearchParams(window.location.search).get("lang");
+  if (want && langs.indexOf(want) >= 0 && want !== here) {
+    window.location.replace("../" + want + "/" + (window.location.pathname.split("/").pop() || "index.html"));
+    return;
+  }
+  var root = document.documentElement, order = ["system", "light", "dark"];
+  function apply(v) { if (v === "system") { root.removeAttribute("data-theme"); } else { root.setAttribute("data-theme", v); } }
+  var saved = window.localStorage.getItem("fi-theme") || "system";
+  apply(saved);
+  window.addEventListener("DOMContentLoaded", function () {
+    var b = document.getElementById("theme");
+    function label(v) { b.textContent = b.dataset.label + ": " + b.dataset[v]; }
+    label(saved);
+    b.addEventListener("click", function () {
+      saved = order[(order.indexOf(saved) + 1) % 3];
+      window.localStorage.setItem("fi-theme", saved); apply(saved); label(saved);
+    });
+  });
+})();
+</script>
+</head>
+<body><div class="wrap">
+<header class="top"><nav class="pages"><a href="index.html" aria-current="page">نظرة عامة</a><a href="results.html">النتائج</a><a href="notes.html">ملاحظات المحلل</a><a href="limits.html">القيود</a></nav><div class="controls"><a href="../fa/index.html" hreflang="fa" lang="fa">فارسی</a><a href="../en/index.html" hreflang="en" lang="en">English</a><a href="../ar/index.html" hreflang="ar" lang="ar" aria-current="true">العربية</a><button id="theme" type="button" data-label="المظهر" data-system="النظام" data-light="فاتح" data-dark="داكن">المظهر</button></div></header>
+<h1>منصة استخبارات الاحتيال</h1>
+<div class="brandline"></div>
+<p class="subtitle">مشروع عن احتيال البطاقات، من البيانات الخام إلى القرار. جميع البيانات محاكاة.</p>
+<p class="subtitle">النص العربي في هذا الموقع مترجم آلياً.</p>
+<h2>استخبارات القرار: من الدرجة إلى القرار</h2><p>درجة الاحتيال وحدها لا تخبر البنك بما يفعل. طبقة استخبارات القرار في هذا المشروع تحوّل الدرجة إلى قرارات ضمن قيود حقيقية:</p><ul class="plain"><li><strong>ما الذي يُراجَع (قاعدة القرار):</strong> عتبة ثابتة لتنبيهات الاحتيال أنتجت نحو 10.5 تنبيه احتيال يومياً في الربع المحجوز، ضمن سعة مراجعة قدرها 12 يومياً، بدلاً من رقم للدقة.</li><li><strong>هل يستحق الإجراء كلفته (تجربة القرار):</strong> تصميم تجربة لخطوة تحقق إضافية، بقوة إحصائية صادقة ونسبة التعادل من العملاء الذين يتركون الشراء (38 إلى 61 بالمئة).</li><li><strong>متى يتغير القرار (مراقبة القرار):</strong> إنذارات انحراف البيانات وإعادة التدريب وقواعد ترقية النموذج، كُتبت ونُشرت قبل إعادة تشغيل ربع الاختبار.</li><li><strong>من يتصرف (الإنسان في الحلقة):</strong> قائمة تنبيهات احتيال للمحلل مع سبب كل تنبيه وأزرار للحكم، ومذكرة من صفحة واحدة لمدير عمليات الاحتيال.</li></ul><p>خط البيانات ونموذج الاحتيال هما الأساس؛ وطبقة استخبارات القرار هي ما يحوّلهما إلى فعل.</p><h2>النموذج على ربع الاختبار المحجوز</h2><div class="cards"><div class="card"><div class="label">تنبيهات الاحتيال يومياً</div><div class="value">10.5</div><span class="chip chip-ok">ضمن السعة ⁦12⁩</span><div class="asof">حتى تاريخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">alerts/day at the frozen threshold, test quarter; docs/model_results.md §12a</p></div><div class="card"><div class="label">نسبة الاحتيال المكتشف</div><div class="value">85.5%</div><span class="chip chip-ok">فوق الحد الأدنى ⁦70%⁩</span><div class="asof">حتى تاريخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">recall at the frozen threshold, test quarter; docs/model_results.md §12a</p></div><div class="card"><div class="label">نسبة أموال الاحتيال المكتشفة</div><div class="value">93.6%</div><span class="chip chip-ok">فوق الحد الأدنى ⁦70%⁩</span><div class="asof">حتى تاريخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">dollar recall at the frozen threshold, test quarter; docs/model_results.md §12a</p></div><div class="card"><div class="label">تنبيهات الاحتيال التي كانت احتيالاً</div><div class="value">82.6%</div><span class="chip chip-ok">فوق القاعدة البسيطة (⁦8.2%⁩)</span><div class="asof">حتى تاريخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">precision vs the night-and-amount rule (0.082); docs/model_results.md §12a</p></div></div><h2>تشغيل النموذج طوال ربع سنة</h2><div class="cards"><div class="card"><div class="label">حلقات الاحتيال المكتشفة</div><div class="value">93 / 93</div><span class="chip chip-ok">اكتُشفت كل الحلقات</span><div class="asof">حتى تاريخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">7-day fraud episodes detected by an alert, test quarter; docs/phase8_results.md §1</p></div><div class="card"><div class="label">المال المفقود قبل أول تنبيه احتيال</div><div class="value">$9,141.73</div><span class="chip chip-ok">⁦1.9%⁩ من أموال الاحتيال في هذه الحلقات</span><div class="asof">حتى تاريخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">fraud $ strictly before the first alert, all episodes; docs/phase8_results.md §1</p></div><div class="card"><div class="label">أبطأ عُشر: الساعات حتى أول تنبيه احتيال</div><div class="value">9.84</div><span class="chip chip-warning">تحذير: أبطأ من التحقق (⁦1.27⁩ ساعة)</span><div class="asof">حتى تاريخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">p90 hours to the first alert: test 9.84, validation 1.27; docs/phase8_results.md §1</p></div><div class="card"><div class="label">الإنذارات خلال الربع</div><div class="value">0</div><span class="chip chip-ok">لا إنذار؛ تحذيرات فقط</span><div class="asof">حتى تاريخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">champion replay, pre-registered alarms A1-A5: none fired; warnings A1w, F2; docs/phase8_results.md §2</p></div><div class="card"><div class="label">هجمات متكيفة أضرّت بالنموذج كثيراً</div><div class="value">5 / 5</div><span class="chip chip-alarm">إنذار: الهجمات الخمس كلها</span><div class="asof">حتى تاريخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">recall drop &gt;= 0.10 with CI lower bound &gt; 0 for R1-R4; docs/phase8_results.md §5</p></div><div class="card"><div class="label">النماذج الجديدة المرقّاة (تأخر التصنيفات 14 يوماً مقابل 30 يوماً)</div><div class="value">2 / 0</div><span class="chip chip-warning">تحذير: يعتمد على تأخر التصنيفات</span><div class="asof">حتى تاريخ ⁦2020-12-31⁩</div><p class="tech" lang="en" dir="ltr">official decisions after the bug-3 fix: primary 2/2, sensitivity 0/2; docs/phase8_results.md §3</p></div></div>
+<footer><p>هذا عرض ثابت: لا تقييم حي، ولا بيانات للتنزيل، ولا معرّفات بطاقات أو معاملات.</p>
+<p><a href="https://github.com/mahsafallahi/fraud-intelligence-platform">الشيفرة المصدرية على غيت هب</a></p></footer>
+</div></body>
+</html>
