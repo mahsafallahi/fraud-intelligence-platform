@@ -72,9 +72,34 @@ def contrast(a, b):
 @pytest.mark.parametrize("mode", ["light", "dark"])
 def test_text_contrast_at_least_4_5(mode):
     p = ui.PALETTE[mode]
-    for fg in ("text", "muted", "primary", "alarm", "warning", "ok"):
-        for bg in ("background", "surface"):
-            assert contrast(p[fg], p[bg]) >= 4.5, (mode, fg, bg, round(contrast(p[fg], p[bg]), 2))
+    for fg, bg in ui.TEXT_PAIRS:
+        assert contrast(p[fg], p[bg]) >= 4.5, (mode, fg, bg, round(contrast(p[fg], p[bg]), 2))
+
+
+def test_contrast_function_positive_control():
+    assert round(contrast("#000000", "#FFFFFF"), 1) == 21.0
+    assert contrast("#4361FF", "#E7E9F6") < 4.5        # why light primary is never used as text
+
+
+def test_palette_is_the_brand_palette():
+    light, dark = ui.PALETTE["light"], ui.PALETTE["dark"]
+    assert (light["page"], light["card"], light["line"], light["text"], light["muted"], light["primary"]) == (
+        "#E7E9F6", "#F0F2FA", "#D3D6EA", "#0B0F2B", "#5A6083", "#4361FF")
+    assert (light["ok"], light["warning"], light["alarm"]) == ("#0B7A4B", "#A15C00", "#C0262D")
+    assert (dark["page"], dark["card"], dark["raised"], dark["line"], dark["text"], dark["muted"], dark["primary"]) == (
+        "#0B0F2B", "#1B2150", "#232A62", "#2F3778", "#F0F2FA", "#AEB3D9", "#7B8FFF")
+    assert (dark["ok"], dark["warning"], dark["alarm"]) == ("#5FD3A0", "#F5B85C", "#FF8C8C")
+    assert ui.BRAND_GRADIENT == ("#FF5B7A", "#7B3FE4", "#4361FF")
+
+
+def test_brand_gradient_only_in_the_title_line():
+    css = ui.css()
+    assert css.count("linear-gradient") == 1
+    rule = css[css.index(".fi-brandline {"):]
+    assert "linear-gradient" in rule[:rule.index("}")]
+    for name in ("queue", "whatif", "fairness", "monitoring"):
+        src = (PROJECT_ROOT / "dashboard" / "views" / f"{name}.py").read_text(encoding="utf-8")
+        assert "#FF5B7A" not in src and "#7B3FE4" not in src and "gradient" not in src, name
 
 
 def config():
@@ -87,7 +112,8 @@ def test_config_palettes_equal_the_design_and_fonts_are_bundled():
         t = c["theme"][mode]
         p = ui.PALETTE[mode]
         assert (t["backgroundColor"], t["secondaryBackgroundColor"], t["textColor"], t["primaryColor"]) == (
-            p["background"], p["surface"], p["text"], p["primary"])
+            p["page"], p["card"], p["text"], p["primary"])
+        assert t["borderColor"] == p["line"]
         assert (t["redColor"], t["orangeColor"], t["greenColor"]) == (p["alarm"], p["warning"], p["ok"])
     assert c["server"]["enableStaticServing"] is True
     assert c["server"]["address"] == "127.0.0.1"          # local only, never on the network
@@ -177,7 +203,7 @@ def run_app(lang=None, page=None, theme=None):
 def all_text(at) -> str:
     parts = [m.value for m in at.markdown] + [c.value for c in at.caption] + [t.value for t in at.title]
     parts += [s.value for s in at.subheader] + [i.value for i in at.info]
-    for df in at.dataframe:
+    for df in list(at.dataframe) + list(at.table):
         parts.append(df.value.to_csv())
     return html.unescape("\n".join(str(p) for p in parts))
 
@@ -194,6 +220,9 @@ def test_every_page_renders_in_every_language(at_env, lang, page):
     html_css = "".join(str(h.proto.body) for h in at.get("html"))
     assert ("direction: rtl" in html_css) == (lang in ui.RTL)
     assert (s["note.machine_translation"] in text) == (lang == "ar")
+    if lang in ui.RTL:
+        assert_no_mixed_script(at)
+    assert_every_card_has_chip_and_date(at)
 
 
 @pytest.mark.parametrize("theme", ui.THEMES)
@@ -267,7 +296,7 @@ def test_monitoring_shows_both_bug3_tables(at_env):
     text = all_text(at)
     s = ui.strings("en")
     assert s["monitoring.bug3.before"] in text and s["monitoring.bug3.after"] in text
-    assert len(at.dataframe) >= 3       # official decisions + before + after
+    assert len(at.table) >= 3           # official decisions + before + after, stacked, not truncated
 
 
 # ---------------------------------------------------------------- precompute
@@ -293,3 +322,203 @@ DECISION 2020-11-15 00:00:00 C1 promoted: False challenger aaa champion bbb
     p.write_text(text, encoding="utf-8")
     d = precompute.decisions_before_fix(p)
     assert len(d) == 1 and d[0]["promoted"] is True and d[0]["rows"] == 10 and d[0]["alerts_per_day"] == 9.7
+
+
+# ---------------------------------------------------------------- round 3 part 2: language rules
+ARABIC_SCRIPT = re.compile("[" + "".join(f"{chr(a)}-{chr(b)}" for a, b in (
+    (0x0600, 0x06FF), (0x0750, 0x077F), (0xFB50, 0xFDFF), (0xFE70, 0xFEFC))) + "]")   # Arabic script blocks
+LATIN = re.compile("[A-Za-z]")
+TAG = re.compile(r"<[^>]+>")
+TITLE_ATTR = re.compile(r"title='([^']*)'")
+
+
+def without_placeholders(v: str) -> str:
+    return PLACEHOLDER.sub("", v)
+
+
+@pytest.mark.parametrize("lang", sorted(ui.RTL))
+def test_persian_and_arabic_strings_contain_no_english(lang):
+    bad = {k: v for k, v in ui.strings(lang).items() if LATIN.search(without_placeholders(v))}
+    assert not bad, (lang, list(bad.items())[:5])
+
+
+def test_technical_lines_are_english_only():
+    t = ui.tech_strings()
+    assert t and not any(ARABIC_SCRIPT.search(v) for v in t.values())
+    assert ui.tech("reason", value="+13.62", feature="amt") == "SHAP +13.62 log-odds (amt)"
+
+
+def test_script_check_positive_control():
+    assert LATIN.search("سهم SHAP برابر") and ARABIC_SCRIPT.search("سهم SHAP برابر")
+
+
+GLOSSARY_KEYS = {
+    "warning": ("monitoring.level.warning", "monitoring.series.warning", "alarm.A1w", "alarm.F1", "alarm.F2",
+                "chip.at_warning", "chip.below_warning"),
+    "alarm": ("monitoring.level.alarm", "monitoring.series.alarm", "alarm.A1", "alarm.A4", "alarm.A5",
+              "chip.at_alarm", "chip.over_limit", "chip.below_limit", "chip.outside", "chip.below_min"),
+    "alert": ("nav.queue", "queue.col.alert_id", "queue.why", "metric.alerts_day.label", "monitoring.series.alerts",
+              "whatif.capacity", "check.challenger_alerts_per_day"),
+}
+
+
+@pytest.mark.parametrize("lang", ui.LANGS)
+def test_glossary_one_word_per_meaning(lang):
+    g = ui.GLOSSARY[lang]
+    s = {k: v.lower() for k, v in ui.strings(lang).items()}
+    for meaning, keys in GLOSSARY_KEYS.items():
+        others = [g[m] for m in g if m != meaning]
+        for k in keys:
+            assert g[meaning] in s[k], (lang, meaning, k)
+            assert not any(o in s[k] for o in others), (lang, meaning, k)
+    # no string uses the alert word for a monitoring level or the reverse
+    for k, v in s.items():
+        if k.startswith(("monitoring.level.", "alarm.", "chip.at_", "chip.below_w")):
+            assert g["alert"] not in v or k == "alarm.A3", (lang, k)
+    if lang == "fa":
+        assert not any("آلارم" in v for v in s.values())
+        assert s["monitoring.level.warning"] == "اخطار" and s["monitoring.level.alarm"] == "زنگ خطر"
+
+
+def text_nodes(at):
+    """Every visible text piece of a page: HTML split into text nodes, tooltips, table headers and cells."""
+    nodes = []
+    for el in list(at.markdown) + list(at.caption) + list(at.title) + list(at.subheader) + list(at.info) \
+            + list(at.success):
+        raw = str(el.value)
+        nodes += [html.unescape(x) for x in TITLE_ATTR.findall(raw)]
+        nodes += [html.unescape(x) for x in TAG.split(raw)]
+    for df in list(at.dataframe) + list(at.table):
+        v = df.value
+        nodes += [str(c) for c in v.columns]
+        nodes += [str(x) for x in v.to_numpy().ravel() if not str(x).startswith("data:image/")]
+    return [line for n in nodes for line in n.split("\n") if line.strip()]
+
+
+def assert_no_mixed_script(at):
+    mixed = [n for n in text_nodes(at) if LATIN.search(n) and ARABIC_SCRIPT.search(n)]
+    assert not mixed, mixed[:5]
+
+
+def assert_every_card_has_chip_and_date(at):
+    raw = "".join(str(m.value) for m in at.markdown)
+    cards = raw.count("class='fi-card'")
+    assert raw.count("class='fi-chip fi-chip-") == cards
+    assert raw.count("class='fi-asof'") == cards
+    assert len(re.findall(r"class='fi-asof'>[^<]*" + ui.LRI + r"\d{4}-\d{2}-\d{2}" + ui.PDI, raw)) == cards   # LTR-isolated date
+
+
+# ---------------------------------------------------------------- queue
+def test_probability_display_and_risk_levels():
+    assert ui.prob(0.995) == ">0.99" and ui.prob(0.99999) == ">0.99" and ui.prob(1.0) == ">0.99"
+    assert ui.prob(0.873) == "0.873" and ui.prob(0.2941) == "0.294"
+    assert [ui.risk_level(p) for p in (0.95, 0.90, 0.75, 0.60, 0.31)] == ["high", "high", "medium", "medium", "low"]
+
+
+def test_queue_table_bars_coloured_by_risk_and_no_1_000(at_env):
+    import base64
+    from dashboard.views import queue
+    alerts = pd.DataFrame({"trans_num": ["a" * 32, "b" * 32, "c" * 32], "trans_ts": pd.to_datetime(["2020-10-01"] * 3),
+                           "amt": [10.0, 20.0, 30.0], "category": ["home"] * 3,
+                           "probability_raw": [0.9996, 0.7, 0.4]})
+    t = queue.queue_table(alerts)
+    texts = t.astype(str).to_numpy().ravel()
+    assert ">0.99" in texts and "1.000" not in texts
+    pal = ui.PALETTE["light"]
+    svgs = [base64.b64decode(u.split(",", 1)[1]).decode() for u in t[ui.t("queue.col.bar")]]
+    for svg, colour in zip(svgs, (pal["alarm"], pal["warning"], pal["primary"])):
+        assert f"fill='{colour}'" in svg
+
+
+def test_selected_index_follows_the_clicked_row():
+    from types import SimpleNamespace
+    from dashboard.views import queue
+    ev = lambda rows, cells=(): SimpleNamespace(selection=SimpleNamespace(rows=rows, cells=list(cells)))  # noqa: E731
+    assert queue.selected_index(ev([2]), 3) == 2
+    assert queue.selected_index(ev([], [(1, "Time")]), 3) == 1          # a click on any cell of row 2
+    assert queue.selected_index(ev([]), 3) == 0
+    assert queue.selected_index(ev([7]), 3) == 0
+    assert queue.selected_index(None, 3) == 0
+
+
+def test_clicking_a_row_selects_that_alert(at_env):
+    at = queue_with_alerts()
+    key = next(d.key for d in at.dataframe if d.key and d.key.startswith("queue_table_"))
+    first = next(b.key for b in at.button if b.key.startswith("fb_fraud_"))
+    at.session_state[key] = {"selection": {"rows": [], "columns": [], "cells": [[1, ui.strings("en")["queue.col.time"]]]}}
+    at.run()
+    assert not at.exception
+    second = next(b.key for b in at.button if b.key.startswith("fb_fraud_"))
+    assert first != second                         # the panel now shows the clicked fraud alert
+    assert not any(s.key == "queue_alert" for s in at.selectbox)   # no separate dropdown
+
+
+def test_feedback_buttons_side_by_side(at_env):
+    at = queue_with_alerts()
+
+    def find_parent(node, key):
+        for ch in getattr(node, "children", {}).values():
+            if getattr(ch, "key", None) == key:
+                return node
+            found = find_parent(ch, key)
+            if found is not None:
+                return found
+        return None
+    fraud = next(b.key for b in at.button if b.key.startswith("fb_fraud_"))
+    ok = next(b.key for b in at.button if b.key.startswith("fb_ok_"))
+    parent = find_parent(at.main, fraud)
+    assert parent is find_parent(at.main, ok)
+    assert "horizontal" in str(parent.proto).lower() or "direction: HORIZONTAL" in str(parent.proto)
+
+
+def test_header_controls_have_no_visible_labels(at_env):
+    at = run_app(lang="en", page="whatif")
+    for key in ("lang_switch", "theme_switch_en"):
+        assert at.selectbox(key=key).proto.label_visibility.value == 2      # COLLAPSED
+    assert at.button_group[0].proto.label_visibility.value == 2
+    text = all_text(at)
+    assert "Language" not in text and "Theme" not in text and "Page" not in text
+
+
+# ---------------------------------------------------------------- monitoring
+def test_alarm_runs_one_row_per_signal():
+    a = pd.DataFrame({
+        "day": pd.to_datetime(["2020-12-01", "2020-12-02", "2020-12-03", "2020-12-05", "2020-12-01", "2020-12-14"]),
+        "alarm": ["F2", "F2", "F2", "F2", "A1w", "A2"], "level": ["warning"] * 5 + ["info"],
+        "variable": ["card_txn_24h"] * 4 + ["score", "score"],
+        "value": [0.2, 0.5, 0.3, 0.4, 0.0105, 0.1007], "threshold": [0.1] * 4 + [0.01, 0.1]})
+    r = dash_data.alarm_runs(a)
+    assert len(r) == 4
+    f2 = r[r["alarm"] == "F2"].reset_index(drop=True)
+    assert list(f2["days"]) == [3, 1] and f2.loc[0, "max_value"] == 0.5
+    assert f2.loc[0, "start"] == pd.Timestamp("2020-12-01") and f2.loc[0, "end"] == pd.Timestamp("2020-12-03")
+    assert dash_data.alarm_runs(a.iloc[0:0]).empty
+
+
+def chart_specs(at):
+    return [json.loads(c.proto.spec) for c in at.get("vega_lite_chart")]
+
+
+def test_time_axes_use_iso_dates(at_env):
+    at = run_app(lang="en", page="monitoring")
+    specs = json.dumps(chart_specs(at))
+    assert specs.count('"format": "%Y-%m-%d"') >= 2
+
+
+def test_whatif_axis_integers_and_curve_inside(at_env):
+    from dashboard.views import whatif
+    at = run_app(lang="en", page="whatif")
+    spec = json.dumps(chart_specs(at))
+    assert '"format": "d"' in spec and '"tickMinStep": 1' in spec
+    w = pd.read_parquet(at_env / "dashboard" / "whatif.parquet")
+    values = pd.concat([w["recall"], w["dollar_recall"]])
+    lo, hi = whatif.y_domain(values)
+    assert lo <= values.min() and hi >= values.max()
+    assert whatif.y_domain([0.62, 0.9]) == [0.6, 1.0]
+
+
+def test_numbers_in_rtl_sentences_are_isolated_left_to_right():
+    # outside a running app the language is the default, Persian
+    s = ui.t("chip.above_rule", v="8.2%")
+    assert ui.LRI + "8.2%" + ui.PDI in s
+    assert ui.t("queue.feedback.saved", decision=ui.t("queue.feedback.fraud")).count(ui.LRI) == 0   # words stay as they are

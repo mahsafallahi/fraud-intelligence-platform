@@ -4,6 +4,8 @@ Age bands are shown only as group totals (never for one customer); gender is not
 input and is used only for this audit.
 """
 
+import math
+
 import altair as alt
 import pandas as pd
 import streamlit as st
@@ -33,8 +35,7 @@ def interval(low, high, scale=1.0, digits=1, as_pct=True) -> str:
 
 
 def render() -> None:
-    st.title(ui.t("nav.fairness"))
-    ui.question("fairness")
+    ui.title("fairness")
     f = data.fairness()
     if f is None:
         ui.no_data("scripts/dashboard_precompute.py")
@@ -60,19 +61,23 @@ def render() -> None:
         ui.t("fairness.col.flag"): [ui.t("common.too_few") if x else ui.t("fairness.flag.ok") for x in d["too_few"]],
     })
     st.dataframe(table, hide_index=True, width="stretch", column_config={
-        ui.t("fairness.col.recall"): st.column_config.TextColumn(help=ui.t("fairness.col.recall_help")),
-        ui.t("fairness.col.far"): st.column_config.TextColumn(help=ui.t("fairness.col.far_help")),
+        ui.t("fairness.col.recall"): st.column_config.TextColumn(
+            help=ui.help_text("fairness.col.recall_help", "fairness.recall")),
+        ui.t("fairness.col.far"): st.column_config.TextColumn(help=ui.help_text("fairness.col.far_help", "fairness.far")),
     })
 
     ok = d[~d["too_few"]]
     if len(ok):
         pal = ui.palette()
-        scale = alt.Scale(domain=[0.4, 1.0], clamp=True)
+        low = min(ok["recall_low"].min(), ok["recall"].min())
+        low = 0.0 if pd.isna(low) else max(0.0, math.floor((low - 0.02) * 20) / 20)
+        scale = alt.Scale(domain=[low, 1.0], nice=False)
         base = alt.Chart(ok).encode(y=alt.Y("label:N", title=None, sort=None))
         bars = base.mark_point(filled=True, size=80, color=pal["primary"]).encode(
             x=alt.X("recall:Q", title=ui.t("fairness.col.recall"), scale=scale, axis=alt.Axis(format="%")))
         err = base.mark_rule(color=pal["primary"]).encode(x=alt.X("recall_low:Q", scale=scale), x2="recall_high:Q")
         st.subheader(ui.t("fairness.chart.title"))
+        ui.tech_line(ui.tech("fairness.chart"))
         st.altair_chart(err + bars, width="stretch")
     st.caption(ui.t("fairness.note"))
     st.caption(ui.t("common.simulated"))

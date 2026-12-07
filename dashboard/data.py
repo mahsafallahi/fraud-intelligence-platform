@@ -81,6 +81,27 @@ def alarms(run: str) -> pd.DataFrame:
     return _query(run, "select day, alarm, level, variable, value, threshold from alarms order by day, alarm, variable")
 
 
+def alarm_runs(a: pd.DataFrame) -> pd.DataFrame:
+    """One row per signal: consecutive days of the same alarm, level and variable are merged.
+
+    Returns alarm, level, variable, start, end, days, max_value, threshold, ordered by start.
+    A gap of one or more days without the signal starts a new row.
+    """
+    cols = ["alarm", "level", "variable", "start", "end", "days", "max_value", "threshold"]
+    if a.empty:
+        return pd.DataFrame(columns=cols)
+    d = a.copy()
+    d["day"] = pd.to_datetime(d["day"]).dt.normalize()
+    d = d.sort_values(["alarm", "level", "variable", "day"])
+    key = ["alarm", "level", "variable"]
+    new_run = (d.groupby(key)["day"].diff() != pd.Timedelta(days=1))
+    d["run"] = new_run.cumsum()
+    out = d.groupby(key + ["run"], sort=False).agg(
+        start=("day", "min"), end=("day", "max"), days=("day", "size"),
+        max_value=("value", "max"), threshold=("threshold", "first")).reset_index()
+    return out.drop(columns="run").sort_values(["start", "alarm", "variable"]).reset_index(drop=True)[cols]
+
+
 def decisions(run: str) -> pd.DataFrame:
     """Official promotion decisions of a run (one row per decision)."""
     p = _query(run, "select decided_at, challenger, champion, promoted, details from promotions order by decided_at")
