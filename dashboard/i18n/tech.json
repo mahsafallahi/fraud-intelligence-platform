@@ -22,5 +22,5 @@
  "monitoring.workload_chart": "daily champion alerts; dashed line: capacity 12",
  "monitoring.rule": "Promotion rule: recall-diff and dollar-recall-diff 95% lower bounds >= -0.03; mean alerts/day <= 12; gender recall gap growth (point) <= 0.05",
  "monitoring.alarms": "one row per signal and variable: consecutive days merged",
- "note.pregenerated": "Phase 7 deterministic baseline, model {model}, index {index}, generated {date}"
+ "note.pregenerated": "Phase 7 deterministic baseline, replay week {week}, model {model}, index {index}, generated {date}"
 }

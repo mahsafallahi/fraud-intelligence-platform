@@ -56,6 +56,12 @@ def queue_table(alerts: pd.DataFrame) -> pd.DataFrame:
     })
 
 
+def show_note(markdown: str) -> None:
+    """An English note, in its own left-to-right block, headings one level smaller than the page's."""
+    with st.container(key="fi_note", border=True):
+        st.markdown(markdown.replace("\n## ", "\n#### ").replace("# Analyst note", "### Analyst note", 1))
+
+
 def render() -> None:
     ui.title("queue")
     if not data.available():
@@ -117,14 +123,24 @@ def render() -> None:
     st.caption(ui.t("queue.feedback.count", n=len(data.feedback())))
 
     st.subheader(ui.t("queue.note.title"))
-    if st.button(ui.t("queue.note.button"), key=f"note_{a['trans_num']}"):
-        if not note.ollama_up():
-            st.info(ui.t("queue.note.unavailable"))
-        else:
+    if note.ollama_up():
+        if st.button(ui.t("queue.note.button"), key=f"note_{a['trans_num']}"):
             try:
                 with st.spinner(ui.t("queue.note.button")):
-                    st.markdown(note.write_note(a["trans_num"], a["bundle_id"]))
+                    show_note(note.write_note(a["trans_num"], a["bundle_id"]))
             except Exception as exc:          # shown to the analyst; nothing else depends on it
                 st.warning(ui.t("queue.note.error"))
                 st.code(type(exc).__name__, language=None)
+    else:
+        st.info(ui.t("queue.note.unavailable"))
+        pre = note.pregenerated_for(a["trans_num"])
+        if pre is None:
+            st.caption(ui.t("queue.note.none_for_alert"))
+        else:
+            n, fp = pre
+            generated = note.pregenerated()["generated_at"][:10]
+            st.markdown(f"**{ui.t('queue.note.pregenerated', date=generated)}**")
+            ui.tech_line(ui.tech("note.pregenerated", model=fp["llm_model"], index=fp["index_manifest_sha256"][:12],
+                                 date=generated, week=n["week"]))
+            show_note(n["markdown"])
     st.caption(ui.t("common.simulated"))

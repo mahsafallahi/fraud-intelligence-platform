@@ -286,9 +286,18 @@ def test_note_not_available_without_ollama(at_env, monkeypatch):
     from dashboard import note
     monkeypatch.setattr(note, "ollama_up", lambda *a, **k: False)
     at = queue_with_alerts()
-    at.button(key=next(b.key for b in at.button if b.key.startswith("note_"))).click().run()
     assert not at.exception
     assert any(ui.strings("en")["queue.note.unavailable"] == i.value for i in at.info)
+
+
+def test_live_note_with_ollama(at_env, monkeypatch):
+    from dashboard import note
+    monkeypatch.setattr(note, "ollama_up", lambda *a, **k: True)
+    monkeypatch.setattr(note, "write_note", lambda trans_num, bundle_id: f"# Analyst note: {trans_num[:8]} (baseline)")
+    at = queue_with_alerts()
+    at.button(key=next(b.key for b in at.button if b.key.startswith("note_"))).click().run()
+    assert not at.exception
+    assert any("Analyst note:" in m.value for m in at.markdown)
 
 
 def test_monitoring_shows_both_bug3_tables(at_env):
@@ -522,3 +531,86 @@ def test_numbers_in_rtl_sentences_are_isolated_left_to_right():
     s = ui.t("chip.above_rule", v="8.2%")
     assert ui.LRI + "8.2%" + ui.PDI in s
     assert ui.t("queue.feedback.saved", decision=ui.t("queue.feedback.fraud")).count(ui.LRI) == 0   # words stay as they are
+
+
+# ---------------------------------------------------------------- step B: pre-generated Phase 7 notes
+PREGEN = PROJECT_ROOT / "dashboard" / "notes" / "pregenerated.json"
+MD5_LIKE = re.compile(r"\b[0-9a-f]{32}\b")
+
+
+def test_week_selection_takes_the_first_alert_of_each_week():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("pregenerate_notes", PROJECT_ROOT / "scripts" / "pregenerate_notes.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    ts = pd.to_datetime(["2020-10-01 23:00", "2020-10-01 22:00", "2020-10-07 01:00", "2020-10-08 00:30",
+                         "2020-12-31 03:00", "2020-12-30 05:00", "2020-09-30 10:00"])
+    a = pd.DataFrame({"trans_num": list("abcdefg"), "trans_ts": ts, "day": ts.normalize(), "bundle_id": ["x"] * 7})
+    f = mod.first_per_week(a)
+    assert list(f["week"]) == [1, 2, 13, 14]
+    assert list(f["trans_num"]) == ["b", "d", "f", "e"]              # earliest in each week; 09-30 is outside
+    assert str(f.loc[3, "week_start"]) == "2020-12-31" and str(f.loc[3, "week_end"]) == "2020-12-31"
+    assert str(f.loc[0, "week_end"]) == "2020-10-07"
+
+
+def test_pregenerated_notes_file():
+    p = json.loads(PREGEN.read_text(encoding="utf-8"))
+    fp = p["fingerprint"]
+    assert fp["llm_model"] == "llama3.1:latest" and len(fp["llm_digest"]) == 64
+    assert len(fp["index_manifest_sha256"]) == 64 and p["generated_at"][:4] == "2026"
+    assert "baseline" in p["workflow"] and "tool-calling" in p["workflow"]
+    weeks = [n["week"] for n in p["notes"]]
+    assert weeks == list(range(1, 15))                              # 14 replay weeks, one note each
+    for n in p["notes"]:
+        assert len(n["alert_id"]) == 8 and n["week_start"] <= n["day"] <= n["week_end"]
+        assert n["status"] in ("ALERT", "INCOMPLETE", "FAILED")
+        if n["status"] != "FAILED":
+            assert n["checks"]["no_pii_to_llm"] is True
+            assert "card token" not in n["markdown"]
+        if n["status"] == "ALERT":
+            assert n["validator_ok"] and n["cited_chunks"] and "## Sources" in n["markdown"]
+            assert all(f"[{i}]" in n["markdown"] for i in range(1, len(n["cited_chunks"]) + 1))
+
+
+def test_pregenerated_notes_hold_no_card_key():
+    text = PREGEN.read_text(encoding="utf-8")
+    assert "card_key" not in text and "merch_lat" not in text and "home_lat" not in text
+    assert not MD5_LIKE.search(text)                                 # card_key is md5(card_hash): 32 hex
+    assert MD5_LIKE.search(text + " " + "0123456789abcdef" * 2)      # positive control
+
+
+def test_pregenerated_note_shown_when_ollama_is_down(at_env, monkeypatch, tmp_path):
+    from dashboard import note
+    monkeypatch.setattr(note, "ollama_up", lambda *a, **k: False)
+    first = dash_data.alerts_of_day(a_day_with_alerts())["trans_num"].iloc[0]
+    fake = {"generated_at": "2026-12-07T10:00:00+00:00", "fingerprint": {"llm_model": "llama3.1:latest",
+            "index_manifest_sha256": "f" * 64}, "notes": [{"week": 1, "alert_id": first[:8],
+            "markdown": "# Analyst note: x (baseline)\n\n## Regulatory context\nText [1].\n\n## Sources\n[1] Doc"}]}
+    path = tmp_path / "pregenerated.json"
+    path.write_text(json.dumps(fake), encoding="utf-8")
+    monkeypatch.setattr(note, "PREGENERATED", path)
+    for lang in ui.LANGS:
+        at = run_app(lang=lang, page="queue")
+        at.selectbox(key="queue_day").set_value(a_day_with_alerts()).run()
+        assert not at.exception
+        s = ui.strings(lang)
+        text = all_text(at)
+        assert s["queue.note.unavailable"] in text
+        assert "Analyst note" in text and "Text [1]." in text
+        assert "llama3.1:latest" in text and "2026-12-07" in text
+        assert not any(b.key.startswith("note_") for b in at.button)       # no live button without Ollama
+        if lang in ui.RTL:
+            assert_no_mixed_script(at)
+
+
+def test_no_pregenerated_note_for_other_alerts(at_env, monkeypatch, tmp_path):
+    from dashboard import note
+    monkeypatch.setattr(note, "ollama_up", lambda *a, **k: False)
+    monkeypatch.setattr(note, "PREGENERATED", tmp_path / "absent.json")
+    at = queue_with_alerts()
+    assert ui.strings("en")["queue.note.none_for_alert"] in all_text(at)
+
+
+def test_missing_reason_value_is_a_dash_not_none():
+    assert ui.reason_text("amt_vs_card_median", None).endswith(": –")
+    assert ui.reason_text("secs_since_prev", float("nan")).endswith(": –")

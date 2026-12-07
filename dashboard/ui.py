@@ -225,6 +225,8 @@ div[data-testid="stElementContainer"]:has([data-testid="stDataFrame"]) {{ margin
 [data-testid="stBaseButton-segmented_controlActive"] {{ background: var(--fi-primary) !important;
   color: var(--fi-on-primary) !important; border-color: var(--fi-primary) !important; }}
 [data-testid="stSliderThumbValue"] {{ color: inherit !important; }}
+/* the English analyst note: its own left-to-right block */
+.st-key-fi_note, .st-key-fi_note [data-testid="stMarkdownContainer"] {{ direction: ltr; text-align: left; }}
 </style>
 """
 
@@ -334,6 +336,8 @@ def reason_text(feature: str, value) -> str:
     """A SHAP reason in plain words; age_band and urban values are never shown (D5)."""
     if feature in MASKED_FEATURES:
         shown = t("common.hidden")
+    elif value is None or (isinstance(value, float) and value != value):    # missing (e.g. < 5 earlier payments)
+        shown = "–"
     elif feature == "category" and isinstance(value, str):
         shown = t(f"cat.{value}")
     elif feature == "channel" and isinstance(value, str):
