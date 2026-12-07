@@ -258,3 +258,20 @@ divided alerts by 17 days for a 16-day window (bug 3), so they are superseded.
 The final primary and sensitivity runs took about twice as long as the first ones
 (800 s and 973 s); the code path is the same plus one recomputed batch on job days, so
 most of the difference is machine load. S7 (30 minutes per batch quarter) held.
+
+## 11. Pre-generated analyst notes (round 3): not human-audited
+
+`dashboard/notes/pregenerated.json` holds 14 Phase 7 notes, one for the first fraud alert
+of each replay week (primary run), written on 2026-12-07 by the deterministic baseline
+(llama3.1, index `722cfa22…`; `scripts/pregenerate_notes.py`). All 14 passed the mechanical
+checks (format, citation validator on the first turn, citations only to the excerpts shown,
+no card token or coordinates sent to the model).
+
+**These notes were not audited by a human.** The mechanical checks show that every
+citation points to an excerpt that was shown; they do not show that each sentence says
+only what its excerpt says. Phase 7 found sentence-level grounding to be its weakest part
+(`docs/rag_results.md`, claim audit: human 26/26, stricter second rater 20/26). The
+same weakness is visible here: the week-1 note says "The bank **must** have a transaction
+monitoring system that targets specific types of transactions" and cites an FFIEC excerpt
+that says such a system "typically targets" them and uses "should" (6 times), never "must".
+The notes are decision support with the fixed disclaimer, not legal statements.
