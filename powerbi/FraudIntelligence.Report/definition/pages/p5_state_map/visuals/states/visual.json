@@ -1,0 +1,128 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
+  "name": "states",
+  "position": {
+    "x": 800,
+    "y": 20,
+    "z": 0,
+    "width": 460,
+    "height": 620
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "state_risk"
+                    }
+                  },
+                  "Property": "state"
+                }
+              },
+              "queryRef": "state_risk.state",
+              "nativeQueryRef": "state"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "state_risk"
+                    }
+                  },
+                  "Property": "fraud_rate"
+                }
+              },
+              "queryRef": "state_risk.fraud_rate",
+              "nativeQueryRef": "fraud_rate"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "state_risk"
+                    }
+                  },
+                  "Property": "interval_text"
+                }
+              },
+              "queryRef": "state_risk.interval_text",
+              "nativeQueryRef": "interval_text"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "state_risk"
+                    }
+                  },
+                  "Property": "n_cards"
+                }
+              },
+              "queryRef": "state_risk.n_cards",
+              "nativeQueryRef": "n_cards"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "state_risk"
+                    }
+                  },
+                  "Property": "n_fraud_cards"
+                }
+              },
+              "queryRef": "state_risk.n_fraud_cards",
+              "nativeQueryRef": "n_fraud_cards"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "state_risk"
+                    }
+                  },
+                  "Property": "judgement"
+                }
+              },
+              "queryRef": "state_risk.judgement",
+              "nativeQueryRef": "judgement"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Card-cluster bootstrap 95% interval (500 draws); no interval when too few'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

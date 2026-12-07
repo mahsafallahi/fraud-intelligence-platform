@@ -1,0 +1,89 @@
+table dim_location
+	lineageTag: be4940e4-5e36-55d2-bbf2-8d8b5d13996d
+
+	column location_key
+		dataType: string
+		lineageTag: 40006206-60eb-556a-819e-b1df620e06d2
+		summarizeBy: none
+		sourceColumn: location_key
+
+	column zip
+		dataType: string
+		lineageTag: 094e26a4-66a5-5ec1-ba7a-b065cb7860ae
+		summarizeBy: none
+		sourceColumn: zip
+
+	column city
+		dataType: string
+		lineageTag: 23726fcc-7d80-5e57-a226-75e76ee74366
+		summarizeBy: none
+		sourceColumn: city
+
+	column state
+		dataType: string
+		lineageTag: 07d1efc0-5308-5581-bb2f-c773ff94f73c
+		summarizeBy: none
+		sourceColumn: state
+
+	column city_pop
+		dataType: int64
+		lineageTag: 1b4e5950-ba0c-57cd-805d-4e97d66bb111
+		summarizeBy: none
+		sourceColumn: city_pop
+
+	column population
+		dataType: int64
+		lineageTag: 2a5eb109-75e0-5d57-b07c-24eebc674101
+		summarizeBy: none
+		sourceColumn: population
+
+	column median_household_income
+		dataType: int64
+		lineageTag: 9e831f8b-9fb6-54fc-9c2a-589473fdb42d
+		summarizeBy: none
+		sourceColumn: median_household_income
+
+	column has_income
+		dataType: boolean
+		lineageTag: 53d4f02f-5949-5108-85dd-6ca3ef683de9
+		summarizeBy: none
+		sourceColumn: has_income
+
+	column median_age
+		dataType: double
+		lineageTag: 53390554-0e75-5ce1-84c2-31b3424f77cf
+		summarizeBy: none
+		sourceColumn: median_age
+
+	column land_area_m2
+		dataType: int64
+		lineageTag: 8f119b5e-52a6-5936-96b6-bbf3d4f323bf
+		summarizeBy: none
+		sourceColumn: land_area_m2
+
+	column water_area_m2
+		dataType: int64
+		lineageTag: 8a9f84f0-f45d-5fb5-b5e0-c1e28c8ac728
+		summarizeBy: none
+		sourceColumn: water_area_m2
+
+	column centroid_lat
+		dataType: double
+		lineageTag: 9ffd5924-c9b8-5e64-afe4-ab834c697af7
+		summarizeBy: none
+		sourceColumn: centroid_lat
+
+	column centroid_long
+		dataType: double
+		lineageTag: 6faf2325-82ab-58ad-8e96-5f3b17ebbac4
+		summarizeBy: none
+		sourceColumn: centroid_long
+
+	partition dim_location = m
+		mode: import
+		source =
+				let
+				Source = Parquet.Document(File.Contents(DataFolder & "\dim_location.parquet")),
+				Typed = Table.TransformColumnTypes(Source, {{"location_key", type text}, {"zip", type text}, {"city", type text}, {"state", type text}, {"city_pop", Int64.Type}, {"population", Int64.Type}, {"median_household_income", Int64.Type}, {"has_income", type logical}, {"median_age", type number}, {"land_area_m2", Int64.Type}, {"water_area_m2", Int64.Type}, {"centroid_lat", type number}, {"centroid_long", type number}})
+				in
+				Typed

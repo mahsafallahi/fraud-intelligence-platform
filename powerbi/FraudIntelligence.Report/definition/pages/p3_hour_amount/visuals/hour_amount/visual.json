@@ -1,0 +1,94 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
+  "name": "hour_amount",
+  "position": {
+    "x": 260,
+    "y": 20,
+    "z": 0,
+    "width": 1000,
+    "height": 620
+  },
+  "visual": {
+    "visualType": "pivotTable",
+    "query": {
+      "queryState": {
+        "Rows": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_transactions"
+                    }
+                  },
+                  "Property": "hour"
+                }
+              },
+              "queryRef": "fact_transactions.hour",
+              "nativeQueryRef": "hour"
+            }
+          ]
+        },
+        "Columns": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_transactions"
+                    }
+                  },
+                  "Property": "amt_band"
+                }
+              },
+              "queryRef": "fact_transactions.amt_band",
+              "nativeQueryRef": "amt_band"
+            }
+          ]
+        },
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_transactions"
+                    }
+                  },
+                  "Property": "Fraud rate"
+                }
+              },
+              "queryRef": "fact_transactions.Fraud rate",
+              "nativeQueryRef": "Fraud rate"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Fraud rate by hour x amount band (rule: hours 22-3 and amount above $136.33)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

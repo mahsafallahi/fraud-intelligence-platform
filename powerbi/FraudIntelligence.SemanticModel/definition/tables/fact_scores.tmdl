@@ -1,0 +1,35 @@
+table fact_scores
+	lineageTag: 8bc0849e-a4fa-5bae-9b72-ac0f64485155
+
+	column trans_num
+		dataType: string
+		lineageTag: 8c36b86d-18e5-5e25-a3eb-880333992422
+		summarizeBy: none
+		sourceColumn: trans_num
+
+	column probability_raw
+		dataType: double
+		lineageTag: 336cf153-60bf-57d4-a088-039c6d65e547
+		summarizeBy: none
+		sourceColumn: probability_raw
+
+	column alert
+		dataType: boolean
+		lineageTag: 9263f032-09c3-5296-962e-f52a39487520
+		summarizeBy: none
+		sourceColumn: alert
+
+	column rule_flag
+		dataType: boolean
+		lineageTag: 2ff43e59-014a-507b-bd05-22fc6c864b08
+		summarizeBy: none
+		sourceColumn: rule_flag
+
+	partition fact_scores = m
+		mode: import
+		source =
+				let
+				Source = Parquet.Document(File.Contents(DataFolder & "\fact_scores.parquet")),
+				Typed = Table.TransformColumnTypes(Source, {{"trans_num", type text}, {"probability_raw", type number}, {"alert", type logical}, {"rule_flag", type logical}})
+				in
+				Typed

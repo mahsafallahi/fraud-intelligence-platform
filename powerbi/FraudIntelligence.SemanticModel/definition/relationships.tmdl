@@ -1,0 +1,25 @@
+relationship b821b968-e31a-562d-aa68-21ef9341d7cc
+	fromColumn: fact_transactions.card_key
+	toColumn: dim_card.card_key
+
+relationship 1319826b-7963-5fb1-a256-da82a94b1285
+	fromColumn: fact_transactions.merchant_key
+	toColumn: dim_merchant.merchant_key
+
+relationship 6a2df343-61fa-5f73-b871-40b7ae2faef9
+	fromColumn: fact_transactions.date_key
+	toColumn: dim_date.date_key
+
+relationship 820b4d4f-95ad-5406-a0a2-11f234eed833
+	fromColumn: fact_transactions.location_key
+	toColumn: dim_location.location_key
+
+relationship a361306e-7fe8-5627-9e95-9d9c6fb15edc
+	fromCardinality: one
+	crossFilteringBehavior: bothDirections
+	fromColumn: fact_scores.trans_num
+	toColumn: fact_transactions.trans_num
+
+relationship cc393049-14f5-5ae6-a49e-ad33c8fa34c8
+	fromColumn: dim_location.state
+	toColumn: state_risk.state

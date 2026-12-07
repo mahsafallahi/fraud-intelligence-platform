@@ -1,0 +1,29 @@
+table dim_card
+	lineageTag: 7363ce9c-ecad-5f27-b4bf-60e6adaae5a6
+
+	column card_key
+		dataType: string
+		lineageTag: 52223738-fd69-5bab-9925-04dd3f857b68
+		summarizeBy: none
+		sourceColumn: card_key
+
+	column gender
+		dataType: string
+		lineageTag: c3bdd384-0431-5772-b026-f7774dd1848e
+		summarizeBy: none
+		sourceColumn: gender
+
+	column age_band_2020
+		dataType: int64
+		lineageTag: b6bd7810-5b42-52e6-bb8e-a87bad870c92
+		summarizeBy: none
+		sourceColumn: age_band_2020
+
+	partition dim_card = m
+		mode: import
+		source =
+				let
+				Source = Parquet.Document(File.Contents(DataFolder & "\dim_card.parquet")),
+				Typed = Table.TransformColumnTypes(Source, {{"card_key", type text}, {"gender", type text}, {"age_band_2020", Int64.Type}})
+				in
+				Typed

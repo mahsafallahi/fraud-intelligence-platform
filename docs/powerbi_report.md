@@ -1,7 +1,10 @@
 # Power BI report: data, measures and pages (Phase 8, item 3)
 
-Prepared without Power BI Desktop. The owner installs Power BI Desktop and builds the
-pages; the Desktop version used is recorded here when it is installed.
+Prepared without Power BI Desktop. **The Power BI Project in `powerbi/` (round 3, step F) was
+generated as text and has NOT been opened in Power BI Desktop**, which is not installed on the
+build machine. Its structure is tested as text (`tests/test_pbip.py`), but whether Desktop
+accepts every file, and how the pages look, is unverified until the owner opens it (see
+"Power BI Project" below). The Desktop version used is recorded here when it is installed.
 
 ## Data
 
@@ -56,5 +59,63 @@ they come from `state_risk`.
 | 4 Rule vs model | Cards and bars for validation and test: alerts per day, recall, dollar recall, precision, F vs rule; numbers must equal `docs/model_results.md` §5 and §12 | text box: "test quarter: opened once in Phase 4; shown here retrospectively, not a new evaluation" |
 | 5 State risk map | **Shape Map** with the built-in US states map (offline; no Azure Maps, Filled Map or ArcGIS), colour = `fraud_rate`; tooltip = `boot_low`–`boot_high`, cards, fraud cards; `too_few` states shown hatched/grey with "too few to judge" | the map covers all periods; a note says so |
 
-Saved as a Power BI project (PBIP, text files) if the installed version supports it;
-only the definition is committed, never the data cache.
+## Power BI Project (PBIP)
+
+`powerbi/FraudIntelligence.pbip` with `FraudIntelligence.SemanticModel/` (TMDL) and
+`FraudIntelligence.Report/` (PBIR), written by `scripts/build_powerbi_project.py`
+(`src/analyst/pbip.py`). Only definitions are committed; `.pbi/` (data cache `cache.abf`,
+local settings) and `*.pbix` are git-ignored.
+
+- **Data:** import mode on the Parquet files above through one parameter, `DataFolder`
+  (default `C:\fraud-intelligence-platform\data\powerbi\all`, a placeholder). Power Query adds
+  `hour`, `amt_band` (the Q06 bands, sorted by `amt_band_order`) and `month` to
+  `fact_transactions`, and `state_name`, `fraud_rate_shown` (empty when too few),
+  `interval_text` and `judgement` ("too few to judge (fewer than 10 fraud cards)") to
+  `state_risk`.
+- **Measures:** as listed above, plus `Fraud scored`, `Fraud dollars scored`, `Days scored`
+  (validation and test rows only, the rows that have scores), the dollar-caught measures, and
+  recall, dollar recall, precision and alerts per day for F and for the rule.
+- **Relationships:** fact to each dimension (many-to-one); `fact_scores` one-to-one with
+  `fact_transactions` on `trans_num` (both directions); `dim_location[state]` many-to-one to
+  `state_risk[state]`.
+- **Pages:** 1 Monthly trends (lines and columns by month, coloured by `period`); 2 Risky
+  categories (bars by category and channel, table, period slicer); 3 Hour x amount (matrix,
+  period slicer); 4 Rule vs model (cards for F and the rule, a table by period, period
+  slicer); 5 State risk map (Shape Map of `fraud_rate_shown` by state with the interval, cards
+  and judgement as tooltips, and a table). Every page has the note "test quarter: opened once
+  in Phase 4; shown here retrospectively, not a new evaluation". Theme: the Infroad palette
+  (custom theme `Infroad.json`).
+
+### How to open and check it (owner)
+
+1. Install Power BI Desktop (Microsoft Store or the Microsoft download page) and record its
+   version here.
+2. In Desktop: File → Options and settings → Options → Preview features: turn on **Power BI
+   Project (.pbip) save option**, **Store semantic model using TMDL format**, **Store reports
+   using enhanced metadata format (PBIR)** and **Shape map visual**; restart Desktop.
+3. Make sure the data exists: `.venv\Scripts\python.exe scripts\export_powerbi.py --scope all`
+   (writes `data\powerbi\all\`, git-ignored).
+4. File → Open → `powerbi\FraudIntelligence.pbip`.
+5. Home → Transform data → Edit parameters → `DataFolder` = the full path of your
+   `data\powerbi\all` folder (for example
+   `C:\Users\<you>\Desktop\fraud-intelligence-platform\data\powerbi\all`) → Apply changes →
+   Refresh.
+6. Check the numbers against `data\powerbi\all\reference_numbers.json` and the result documents:
+   - page 1: transactions and fraud per month and per period (`page1_monthly`,
+     `page1_by_period`, e.g. test 281,521 transactions and 936 fraud);
+   - page 4 with the period slicer on **validation**: F 11.8 alerts per day, recall 0.848,
+     dollar recall 0.938, precision 0.830; rule 68.6 per day, recall 0.643, dollar recall
+     0.838, precision 0.108 (`docs/model_results.md` §5); on **test**: F 10.5, 0.855, 0.936,
+     0.826; rule 77.9, 0.631, 0.835, 0.082 (§12a);
+   - page 5: 51 states, 16 of them grey and marked "too few to judge" (`page5_states`,
+     `page5_states_too_few`); the Shape Map must use its built-in US states map (Format →
+     Map settings → Map type: USA: States), no online map service.
+7. Save. Desktop writes `.pbi/` (ignored) and may reformat the text files; commit only the
+   definition changes.
+
+**If Desktop rejects part of the project** (it was written without Desktop, so some details
+are educated guesses: the PBIR schema versions, the custom theme without a base theme, the
+Shape Map's data roles): open the error details, keep the semantic model (TMDL is the
+better-documented part), and in the report delete the failing visual or page folder under
+`FraudIntelligence.Report/definition/pages/` and rebuild that visual from the page table
+above; then save and commit. The generator's tests would then need the same change.

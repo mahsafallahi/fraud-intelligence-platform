@@ -1,0 +1,2 @@
+expression DataFolder = "C:\fraud-intelligence-platform\data\powerbi\all" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	lineageTag: 607e287d-ff7e-5eb3-b4de-3447037cc678

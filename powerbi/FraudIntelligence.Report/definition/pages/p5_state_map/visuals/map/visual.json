@@ -1,0 +1,136 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
+  "name": "map",
+  "position": {
+    "x": 20,
+    "y": 20,
+    "z": 0,
+    "width": 760,
+    "height": 620
+  },
+  "visual": {
+    "visualType": "shapeMap",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "state_risk"
+                    }
+                  },
+                  "Property": "state_name"
+                }
+              },
+              "queryRef": "state_risk.state_name",
+              "nativeQueryRef": "state_name"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "state_risk"
+                    }
+                  },
+                  "Property": "fraud_rate_shown"
+                }
+              },
+              "queryRef": "state_risk.fraud_rate_shown",
+              "nativeQueryRef": "fraud_rate_shown"
+            }
+          ]
+        },
+        "Tooltips": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "state_risk"
+                    }
+                  },
+                  "Property": "interval_text"
+                }
+              },
+              "queryRef": "state_risk.interval_text",
+              "nativeQueryRef": "interval_text"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "state_risk"
+                    }
+                  },
+                  "Property": "n_cards"
+                }
+              },
+              "queryRef": "state_risk.n_cards",
+              "nativeQueryRef": "n_cards"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "state_risk"
+                    }
+                  },
+                  "Property": "n_fraud_cards"
+                }
+              },
+              "queryRef": "state_risk.n_fraud_cards",
+              "nativeQueryRef": "n_fraud_cards"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "state_risk"
+                    }
+                  },
+                  "Property": "judgement"
+                }
+              },
+              "queryRef": "state_risk.judgement",
+              "nativeQueryRef": "judgement"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Fraud rate by state (grey = too few to judge); all periods incl. the test quarter'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

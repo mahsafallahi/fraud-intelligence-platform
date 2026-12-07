@@ -1,0 +1,17 @@
+{
+  "name": "Infroad",
+  "dataColors": [
+    "#4361FF",
+    "#5A6083",
+    "#7B3FE4",
+    "#0B7A4B",
+    "#A15C00",
+    "#C0262D"
+  ],
+  "background": "#E7E9F6",
+  "foreground": "#0B0F2B",
+  "tableAccent": "#4361FF",
+  "good": "#0B7A4B",
+  "neutral": "#A15C00",
+  "bad": "#C0262D"
+}

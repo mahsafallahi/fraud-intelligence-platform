@@ -1,0 +1,47 @@
+table dim_merchant
+	lineageTag: 1a0f164f-2a03-510c-8f4a-d42e85e9ac99
+
+	column merchant_key
+		dataType: string
+		lineageTag: 2c40cc7a-186a-5d51-920f-fc716bc31b0a
+		summarizeBy: none
+		sourceColumn: merchant_key
+
+	column merchant
+		dataType: string
+		lineageTag: aed04246-3226-5562-b39d-d2ebecc1efdf
+		summarizeBy: none
+		sourceColumn: merchant
+
+	column category
+		dataType: string
+		lineageTag: 58e7702f-0603-5310-b46c-2996e4e96eca
+		summarizeBy: none
+		sourceColumn: category
+
+	column mcc
+		dataType: string
+		lineageTag: 7f620a9c-821e-58f2-ab64-28967d5a000d
+		summarizeBy: none
+		sourceColumn: mcc
+
+	column mcc_description
+		dataType: string
+		lineageTag: ed20c3c0-bce8-5832-baa8-64f74bc456e0
+		summarizeBy: none
+		sourceColumn: mcc_description
+
+	column channel
+		dataType: string
+		lineageTag: 843c6ea1-45f5-5dcc-9bad-4339b3a6faf6
+		summarizeBy: none
+		sourceColumn: channel
+
+	partition dim_merchant = m
+		mode: import
+		source =
+				let
+				Source = Parquet.Document(File.Contents(DataFolder & "\dim_merchant.parquet")),
+				Typed = Table.TransformColumnTypes(Source, {{"merchant_key", type text}, {"merchant", type text}, {"category", type text}, {"mcc", type text}, {"mcc_description", type text}, {"channel", type text}})
+				in
+				Typed

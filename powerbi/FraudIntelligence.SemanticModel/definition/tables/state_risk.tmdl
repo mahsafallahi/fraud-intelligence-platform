@@ -1,0 +1,106 @@
+table state_risk
+	lineageTag: 95c873b6-0b11-55cd-bcd4-444c8dc64d00
+
+	column state
+		dataType: string
+		lineageTag: d5a6ad15-be24-53ff-be02-ce05834facf7
+		summarizeBy: none
+		sourceColumn: state
+
+	column n_txn
+		dataType: int64
+		lineageTag: 4221021d-375b-55d9-a8b1-d73a511a4e86
+		summarizeBy: none
+		sourceColumn: n_txn
+
+	column n_fraud
+		dataType: int64
+		lineageTag: d3be3f19-961b-5f81-9924-f209bace6896
+		summarizeBy: none
+		sourceColumn: n_fraud
+
+	column n_cards
+		dataType: int64
+		lineageTag: 99187f32-9540-5769-99f0-7161b442e6e7
+		summarizeBy: none
+		sourceColumn: n_cards
+
+	column n_fraud_cards
+		dataType: int64
+		lineageTag: de5b65aa-c488-57e3-9c57-d64df7b4d993
+		summarizeBy: none
+		sourceColumn: n_fraud_cards
+
+	column fraud_rate
+		dataType: double
+		lineageTag: c02b3c64-a152-58e1-a428-02a8aa7c6a75
+		summarizeBy: none
+		sourceColumn: fraud_rate
+
+	column boot_low
+		dataType: double
+		lineageTag: 0492c228-fe2b-5c8b-97c4-e7502b381788
+		summarizeBy: none
+		sourceColumn: boot_low
+
+	column boot_high
+		dataType: double
+		lineageTag: 8c212392-5f11-58e4-8a6f-23f635d416db
+		summarizeBy: none
+		sourceColumn: boot_high
+
+	column too_few
+		dataType: boolean
+		lineageTag: 793a80b2-7995-5a85-8ce5-dd94144aadb1
+		summarizeBy: none
+		sourceColumn: too_few
+
+	column wilson_low_comparison
+		dataType: double
+		lineageTag: 671dee45-b985-55a4-8db2-ec3f08343587
+		summarizeBy: none
+		sourceColumn: wilson_low_comparison
+
+	column wilson_high_comparison
+		dataType: double
+		lineageTag: e76e5814-9cba-508b-9ed2-c6e83b3cf14f
+		summarizeBy: none
+		sourceColumn: wilson_high_comparison
+
+	column state_name
+		dataType: string
+		lineageTag: e6e35eab-025d-5ee0-a6e3-91a6588f9a05
+		summarizeBy: none
+		sourceColumn: state_name
+
+	column fraud_rate_shown
+		dataType: double
+		lineageTag: b565c93d-5b1a-5abf-8b39-8b4fa0402580
+		summarizeBy: none
+		sourceColumn: fraud_rate_shown
+
+	column interval_text
+		dataType: string
+		lineageTag: 4d471980-5799-527f-bad8-f9fe3d673445
+		summarizeBy: none
+		sourceColumn: interval_text
+
+	column judgement
+		dataType: string
+		lineageTag: 74babbc4-da60-55f7-9cfd-87b2970350fe
+		summarizeBy: none
+		sourceColumn: judgement
+
+	partition state_risk = m
+		mode: import
+		source =
+				let
+				Source = Parquet.Document(File.Contents(DataFolder & "\state_risk.parquet")),
+				Typed = Table.TransformColumnTypes(Source, {{"state", type text}, {"n_txn", Int64.Type}, {"n_fraud", Int64.Type}, {"n_cards", Int64.Type}, {"n_fraud_cards", Int64.Type}, {"fraud_rate", type number}, {"boot_low", type number}, {"boot_high", type number}, {"too_few", type logical}, {"wilson_low_comparison", type number}, {"wilson_high_comparison", type number}}),
+				Names = [AL = "Alabama", AK = "Alaska", AZ = "Arizona", AR = "Arkansas", CA = "California", CO = "Colorado", CT = "Connecticut", DE = "Delaware", DC = "District of Columbia", FL = "Florida", GA = "Georgia", HI = "Hawaii", ID = "Idaho", IL = "Illinois", IN = "Indiana", IA = "Iowa", KS = "Kansas", KY = "Kentucky", LA = "Louisiana", ME = "Maine", MD = "Maryland", MA = "Massachusetts", MI = "Michigan", MN = "Minnesota", MS = "Mississippi", MO = "Missouri", MT = "Montana", NE = "Nebraska", NV = "Nevada", NH = "New Hampshire", NJ = "New Jersey", NM = "New Mexico", NY = "New York", NC = "North Carolina", ND = "North Dakota", OH = "Ohio", OK = "Oklahoma", OR = "Oregon", PA = "Pennsylvania", RI = "Rhode Island", SC = "South Carolina", SD = "South Dakota", TN = "Tennessee", TX = "Texas", UT = "Utah", VT = "Vermont", VA = "Virginia", WA = "Washington", WV = "West Virginia", WI = "Wisconsin", WY = "Wyoming"],
+				Named = Table.AddColumn(Typed, "state_name", each Record.FieldOrDefault(Names, [state], [state]), type text),
+				Shown = Table.AddColumn(Named, "fraud_rate_shown", each if [too_few] then null else [fraud_rate], type number),
+				Interval = Table.AddColumn(Shown, "interval_text", each if [too_few] or [boot_low] = null then "-" else Number.ToText([boot_low] * 100, "0.000") & "% to " & Number.ToText([boot_high] * 100, "0.000") & "%", type text),
+				Judged = Table.AddColumn(Interval, "judgement", each if [too_few] then "too few to judge (fewer than 10 fraud cards)" else "enough data", type text)
+				in
+				Judged

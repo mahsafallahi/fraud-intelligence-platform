@@ -1,0 +1,209 @@
+table fact_transactions
+	lineageTag: e6e61d77-b603-5891-a04f-e3f04cba95e5
+
+	measure Transactions = COUNTROWS ( fact_transactions )
+		formatString: #,0
+		lineageTag: 2ff57736-e99f-5c21-bee6-022d8255027c
+
+	measure Fraud = SUM ( fact_transactions[is_fraud] )
+		formatString: #,0
+		lineageTag: 57549a01-129b-59e9-a0fd-26feea2df09b
+
+	measure 'Fraud rate' = DIVIDE ( [Fraud], [Transactions] )
+		formatString: 0.000%
+		lineageTag: f8468ba1-f27c-5d92-9655-2436cf5da258
+
+	measure 'Fraud dollars' = CALCULATE ( SUM ( fact_transactions[amt] ), fact_transactions[is_fraud] = 1 )
+		formatString: $#,0
+		lineageTag: 5b4e0f99-be89-54df-91d5-4e3886431f66
+
+	measure Days = DISTINCTCOUNT ( fact_transactions[_batch_date] )
+		formatString: #,0
+		lineageTag: 49498b8b-b21f-53bb-9761-c7aaca345859
+
+	measure 'Fraud scored' = CALCULATE ( [Fraud], fact_transactions[period] IN { "validation", "test" } )
+		formatString: #,0
+		lineageTag: 4fb7772a-1b30-5f20-9a76-c647537074e2
+
+	measure 'Fraud dollars scored' = CALCULATE ( [Fraud dollars], fact_transactions[period] IN { "validation", "test" } )
+		formatString: $#,0
+		lineageTag: cbd55697-2087-5e98-9a91-e13e0b08063f
+
+	measure 'Days scored' = CALCULATE ( [Days], fact_transactions[period] IN { "validation", "test" } )
+		formatString: #,0
+		lineageTag: 67a4fd2b-86a9-5cc0-9783-fea5bde202a2
+
+	measure 'Alerts F' = CALCULATE ( COUNTROWS ( fact_scores ), fact_scores[alert] = TRUE () )
+		formatString: #,0
+		lineageTag: 146cbfab-a960-5c4c-9b77-3eb6a89cf581
+
+	measure 'Alerts rule' = CALCULATE ( COUNTROWS ( fact_scores ), fact_scores[rule_flag] = TRUE () )
+		formatString: #,0
+		lineageTag: c7ea4ad3-7e3b-5ea4-a5d1-cc4e0100065e
+
+	measure 'Caught F' = CALCULATE ( [Fraud], fact_scores[alert] = TRUE () )
+		formatString: #,0
+		lineageTag: 15e9465c-9fca-5009-bc80-7d3b3a5ae861
+
+	measure 'Caught rule' = CALCULATE ( [Fraud], fact_scores[rule_flag] = TRUE () )
+		formatString: #,0
+		lineageTag: 6c67fb84-30e1-52ce-827d-e9b932c0e70a
+
+	measure 'Dollars caught F' = CALCULATE ( [Fraud dollars], fact_scores[alert] = TRUE () )
+		formatString: $#,0
+		lineageTag: 150fdab2-4822-512f-87a1-757d845f102a
+
+	measure 'Dollars caught rule' = CALCULATE ( [Fraud dollars], fact_scores[rule_flag] = TRUE () )
+		formatString: $#,0
+		lineageTag: be1083f7-ab84-591d-9f1e-3f2b982a47a3
+
+	measure 'Recall F' = DIVIDE ( [Caught F], [Fraud scored] )
+		formatString: 0.0%
+		lineageTag: dcbdd26f-7443-5f1e-9a51-9af7aa4d4c3b
+
+	measure 'Recall rule' = DIVIDE ( [Caught rule], [Fraud scored] )
+		formatString: 0.0%
+		lineageTag: a4049a59-7ed0-5493-b0e4-2a8a967c72ec
+
+	measure 'Dollar recall F' = DIVIDE ( [Dollars caught F], [Fraud dollars scored] )
+		formatString: 0.0%
+		lineageTag: 7729d390-9df6-5973-9efe-e22f0c91ec6f
+
+	measure 'Dollar recall rule' = DIVIDE ( [Dollars caught rule], [Fraud dollars scored] )
+		formatString: 0.0%
+		lineageTag: f847c8f7-eff8-5453-b7bf-561d48c9c757
+
+	measure 'Precision F' = DIVIDE ( [Caught F], [Alerts F] )
+		formatString: 0.0%
+		lineageTag: 7dcef4db-1564-56ab-8b00-f480cd4b37eb
+
+	measure 'Precision rule' = DIVIDE ( [Caught rule], [Alerts rule] )
+		formatString: 0.0%
+		lineageTag: f119be4d-344c-571f-8ca2-378280fc9065
+
+	measure 'Alerts per day F' = DIVIDE ( [Alerts F], [Days scored] )
+		formatString: 0.0
+		lineageTag: 391c0c30-2a1c-583f-be6e-92e463a97201
+
+	measure 'Alerts per day rule' = DIVIDE ( [Alerts rule], [Days scored] )
+		formatString: 0.0
+		lineageTag: 19ca1d19-812a-52a9-a890-2026ac32e1ab
+
+	column trans_num
+		dataType: string
+		lineageTag: 93d68373-1be2-5512-a336-e875ae3f44ae
+		summarizeBy: none
+		sourceColumn: trans_num
+
+	column card_key
+		dataType: string
+		lineageTag: 2007ddac-9bed-5af6-9135-296f5b1c1d7a
+		summarizeBy: none
+		sourceColumn: card_key
+
+	column merchant_key
+		dataType: string
+		lineageTag: cc6fcf91-af70-56a3-b552-66bfec1d322c
+		summarizeBy: none
+		sourceColumn: merchant_key
+
+	column location_key
+		dataType: string
+		lineageTag: f91d8c16-dc5f-57dd-9c78-9e9890250ad8
+		summarizeBy: none
+		sourceColumn: location_key
+
+	column date_key
+		dataType: int64
+		lineageTag: 357a8932-8a55-5588-901c-387cc63262cf
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column trans_ts
+		dataType: dateTime
+		lineageTag: c7ea46b2-4777-5e59-9ee9-f169d1fe01aa
+		summarizeBy: none
+		sourceColumn: trans_ts
+		formatString: yyyy-mm-dd
+
+	column amt
+		dataType: double
+		lineageTag: 17724678-6603-5d43-acdc-f25681367778
+		summarizeBy: sum
+		sourceColumn: amt
+
+	column is_fraud
+		dataType: int64
+		lineageTag: 079cb226-302f-5d96-8c04-df1aa558a90c
+		summarizeBy: none
+		sourceColumn: is_fraud
+
+	column distance_km
+		dataType: double
+		lineageTag: 0ce1b95e-bec8-5faa-8c0f-10684b0b9510
+		summarizeBy: sum
+		sourceColumn: distance_km
+
+	column is_public_holiday_in_state
+		dataType: boolean
+		lineageTag: 8c5120c4-63c0-5f26-b27e-6a6cb4447925
+		summarizeBy: none
+		sourceColumn: is_public_holiday_in_state
+
+	column _batch_date
+		dataType: dateTime
+		lineageTag: 5431cb2a-5970-52d6-9f19-002affa7e8f6
+		summarizeBy: none
+		sourceColumn: _batch_date
+		formatString: yyyy-mm-dd
+
+	column period
+		dataType: string
+		lineageTag: e7bf3264-9740-5895-b5db-57fcb010adad
+		summarizeBy: none
+		sourceColumn: period
+
+	column is_test_quarter
+		dataType: boolean
+		lineageTag: efeecc2e-f9dd-5e75-b5ce-1927ac0ca87c
+		summarizeBy: none
+		sourceColumn: is_test_quarter
+
+	column hour
+		dataType: int64
+		lineageTag: 6ab9029b-1b88-591a-9f7e-8a0b9ff8826e
+		summarizeBy: none
+		sourceColumn: hour
+
+	column amt_band
+		dataType: string
+		lineageTag: 5adfca72-43a7-5c6c-ba1a-a4fe5ba72b5d
+		summarizeBy: none
+		sourceColumn: amt_band
+		sortByColumn: amt_band_order
+
+	column amt_band_order
+		dataType: int64
+		lineageTag: bfa7947e-d6fb-5b0c-8787-8cf0517f6c60
+		summarizeBy: none
+		sourceColumn: amt_band_order
+
+	column month
+		dataType: dateTime
+		lineageTag: ed4a6d88-6edd-51f3-b06b-5c2a5aefd35f
+		summarizeBy: none
+		sourceColumn: month
+		formatString: yyyy-mm-dd
+
+	partition fact_transactions = m
+		mode: import
+		source =
+				let
+				Source = Parquet.Document(File.Contents(DataFolder & "\fact_transactions.parquet")),
+				Typed = Table.TransformColumnTypes(Source, {{"trans_num", type text}, {"card_key", type text}, {"merchant_key", type text}, {"location_key", type text}, {"date_key", Int64.Type}, {"trans_ts", type datetime}, {"amt", type number}, {"is_fraud", Int64.Type}, {"distance_km", type number}, {"is_public_holiday_in_state", type logical}, {"_batch_date", type datetime}, {"period", type text}, {"is_test_quarter", type logical}}),
+				Hour = Table.AddColumn(Typed, "hour", each Time.Hour([trans_ts]), Int64.Type),
+				Band = Table.AddColumn(Hour, "amt_band", each if [amt] < 20 then "<20" else if [amt] < 50 then "20-50" else if [amt] < 100 then "50-100" else if [amt] <= 136.33 then "100-136.33" else if [amt] < 300 then "136.33-300" else if [amt] < 500 then "300-500" else if [amt] < 1000 then "500-1000" else ">=1000", type text),
+				BandOrder = Table.AddColumn(Band, "amt_band_order", each if [amt_band] = "<20" then 0 else if [amt_band] = "20-50" then 1 else if [amt_band] = "50-100" then 2 else if [amt_band] = "100-136.33" then 3 else if [amt_band] = "136.33-300" then 4 else if [amt_band] = "300-500" then 5 else if [amt_band] = "500-1000" then 6 else 7, Int64.Type),
+				Month = Table.AddColumn(BandOrder, "month", each DateTime.From(Date.StartOfMonth(DateTime.Date([trans_ts]))), type datetime)
+				in
+				Month

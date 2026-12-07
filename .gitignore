@@ -53,3 +53,7 @@ data/analyst/
 data/powerbi/
 data/replay/
 data/redteam/
+# Power BI project (Phase 8): commit the definitions only, never the data cache or local settings
+powerbi/**/.pbi/
+powerbi/**/*.abf
+*.pbix
