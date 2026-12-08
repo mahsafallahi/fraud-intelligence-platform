@@ -40,6 +40,7 @@ from src.api.schemas import ScoreRequest, ScoreResponse
 from src.api.scoring import score_transaction
 from src.security.keys import KeyStore
 from src.security.layer import Route, SecurityConfig, SecurityMiddleware
+from src.security.logs import EventLogger
 from src.security.ratelimit import Limit
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -190,12 +191,13 @@ def security_from_env(clock=None) -> SecurityConfig:
     if not path:
         raise RuntimeError("KEY_STORE_PATH is not set: the API does not start without a key store")
     _setup_logging()
+    log = EventLogger("fraud_api")          # allow-listed fields only (design §6)
     kwargs = {"clock": clock} if clock is not None else {}
-    keys = KeyStore(path, on_event=_log, **kwargs)
+    keys = KeyStore(path, on_event=log, **kwargs)
     # one process = one set of in-memory limits; uvicorn reads UVICORN_WORKERS (Dockerfile)
-    _log({"event": "security_startup", "workers": int(os.environ.get("UVICORN_WORKERS", "1")),
-          "key_store_keys": len(keys)})
-    return SecurityConfig(keys=keys, routes=API_ROUTES, log=_log, **kwargs)
+    log({"event": "security_startup", "workers": int(os.environ.get("UVICORN_WORKERS", "1")),
+         "key_store_keys": len(keys)})
+    return SecurityConfig(keys=keys, routes=API_ROUTES, log=log, **kwargs)
 
 
 def create_app_from_env() -> FastAPI:

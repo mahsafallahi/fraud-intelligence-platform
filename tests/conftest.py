@@ -120,15 +120,17 @@ def security_synthetic(tmp_path_factory):
 def secure_app(security_synthetic, tmp_path_factory):
     """The scorer app with the security layer. Tests replace .state.security's key store and
     clock (security_env fixture) instead of rebuilding the app."""
-    from src.api.main import API_ROUTES, create_app, _log
+    from src.api.main import API_ROUTES, create_app
     from src.security.clock import FakeClock
     from src.security.keys import KeyStore, create_key
     from src.security.layer import SecurityConfig
+    from src.security.logs import EventLogger
 
     store = tmp_path_factory.mktemp("keys") / "api_keys.json"
     create_key(store, "bootstrap", ["score"], "public")
     clock = FakeClock()
-    config = SecurityConfig(keys=KeyStore(store, clock=clock), routes=API_ROUTES, log=_log, clock=clock)
+    log = EventLogger("fraud_api", strict=True)        # an unknown log field fails the test
+    config = SecurityConfig(keys=KeyStore(store, clock=clock, on_event=log), routes=API_ROUTES, log=log, clock=clock)
     app = create_app(BUNDLE_DIR, security_synthetic[0], security=config)
     app.state.security = config
     yield app

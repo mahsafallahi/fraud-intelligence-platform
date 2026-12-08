@@ -5,8 +5,9 @@ rate limit and daily quota (429) -> content type (415) and body size (413) -> ha
 The body of a limited route is read here, counted while reading (chunked bodies too), and
 handed to the app from memory; the app never sees a body over the limit. Default deny: every path
 needs a valid key except the routes declared open (/health, for the container health check).
-The middleware writes the request's single log line; the app adds its own fields to
-scope["state"]["log"] (request.state.log inside FastAPI).
+The middleware writes the request's single log line through the config's logger (an
+allow-list, src/security/logs.py); the app adds its own fields to scope["state"]["log"]
+(request.state.log inside FastAPI).
 """
 
 import json
