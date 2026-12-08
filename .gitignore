@@ -57,3 +57,5 @@ data/redteam/
 powerbi/**/.pbi/
 powerbi/**/*.abf
 *.pbix
+# Phase 9: API key store (hashes only, still never committed)
+data/security/

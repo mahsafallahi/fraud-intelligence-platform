@@ -5,8 +5,14 @@ Run (the app is built by a factory, so importing this module loads nothing):
     uvicorn src.api.main:create_app_from_env --factory --port 8000
 
 Environment: BUNDLE_DIR (default models/F), SNAPSHOT_PATH (default
-data/serving/serving.duckdb). Both are loaded and verified at startup; a bad
-bundle or snapshot stops the process instead of serving a wrong model.
+data/serving/serving.duckdb), KEY_STORE_PATH (Phase 9, required by
+create_app_from_env). All are loaded and verified at startup; a bad bundle,
+snapshot or key store stops the process instead of serving.
+
+Phase 9: create_app(..., security=SecurityConfig) puts the security layer
+(src/security/layer.py: API keys, ...) in front of every route except /health.
+create_app without `security` is the unchanged Phase 6 app, used in process by
+the Phase 6-8 tests; the served entry point create_app_from_env always has it.
 
 Endpoints: GET /health, GET /model-info, POST /score (one transaction; no
 batch endpoint, see docs/api_design.md).
@@ -31,10 +37,14 @@ from src.api.bundle import load_bundle
 from src.api.history import DateOutsideCalendar, SnapshotStore, UnknownCard
 from src.api.schemas import ScoreRequest, ScoreResponse
 from src.api.scoring import score_transaction
+from src.security.keys import KeyStore
+from src.security.layer import Route, SecurityConfig, SecurityMiddleware
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BUNDLE_DIR = PROJECT_ROOT / "models" / "F"
 DEFAULT_SNAPSHOT = PROJECT_ROOT / "data" / "serving" / "serving.duckdb"
+API_ROUTES = {"/health": Route(scope=None), "/score": Route(scope="score"),
+              "/model-info": Route(scope="model_info")}
 
 logger = logging.getLogger("fraud_api")
 
@@ -59,7 +69,8 @@ def _error(status: int, code: str, detail=None) -> JSONResponse:
     return JSONResponse(status_code=status, content=body)
 
 
-def create_app(bundle_dir=DEFAULT_BUNDLE_DIR, snapshot_path=DEFAULT_SNAPSHOT) -> FastAPI:
+def create_app(bundle_dir=DEFAULT_BUNDLE_DIR, snapshot_path=DEFAULT_SNAPSHOT,
+               security: SecurityConfig | None = None) -> FastAPI:
     _setup_logging()
     bundle = load_bundle(bundle_dir)
     store = SnapshotStore(snapshot_path)
@@ -70,7 +81,8 @@ def create_app(bundle_dir=DEFAULT_BUNDLE_DIR, snapshot_path=DEFAULT_SNAPSHOT) ->
 
     @app.middleware("http")
     async def request_log(request: Request, call_next):
-        request.state.request_id = str(uuid.uuid4())
+        if security is None:
+            request.state.request_id = str(uuid.uuid4())
         request.state.log = {}
         start = time.perf_counter()
         try:
@@ -79,6 +91,8 @@ def create_app(bundle_dir=DEFAULT_BUNDLE_DIR, snapshot_path=DEFAULT_SNAPSHOT) ->
             request.state.log["error"] = f"internal_error:{type(exc).__name__}"
             response = _error(500, "internal_error")
         response.headers["X-Request-ID"] = request.state.request_id
+        if security is not None:      # the security layer writes the one log line
+            return response
         _log({"event": "request", "request_id": request.state.request_id,
               "method": request.method, "path": request.url.path, "status": response.status_code,
               "latency_ms": round(1000 * (time.perf_counter() - start), 2), **request.state.log})
@@ -138,9 +152,23 @@ def create_app(bundle_dir=DEFAULT_BUNDLE_DIR, snapshot_path=DEFAULT_SNAPSHOT) ->
             probability_raw=s.probability_raw, probability_calibrated=s.probability_calibrated,
             alert=s.alert, threshold=bundle.threshold, reasons=s.reasons)
 
+    if security is not None:          # added last = outermost: runs before everything above
+        app.add_middleware(SecurityMiddleware, config=security)
     return app
+
+
+def security_from_env(clock=None) -> SecurityConfig:
+    """The key store at KEY_STORE_PATH; a missing or invalid store stops the process."""
+    path = os.environ.get("KEY_STORE_PATH")
+    if not path:
+        raise RuntimeError("KEY_STORE_PATH is not set: the API does not start without a key store")
+    _setup_logging()
+    kwargs = {"clock": clock} if clock is not None else {}
+    keys = KeyStore(path, on_event=_log, **kwargs)
+    return SecurityConfig(keys=keys, routes=API_ROUTES, log=_log, **kwargs)
 
 
 def create_app_from_env() -> FastAPI:
     return create_app(os.environ.get("BUNDLE_DIR", DEFAULT_BUNDLE_DIR),
-                      os.environ.get("SNAPSHOT_PATH", DEFAULT_SNAPSHOT))
+                      os.environ.get("SNAPSHOT_PATH", DEFAULT_SNAPSHOT),
+                      security=security_from_env())

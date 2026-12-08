@@ -104,3 +104,32 @@ def pytest_collection_modifyitems(config, items):
                 item.add_marker(pytest.mark.skip(reason=f"{marker}: missing {names}"))
         if "container" in item.keywords and not os.environ.get("API_URL"):
             item.add_marker(pytest.mark.skip(reason="container: API_URL is not set"))
+
+
+# ------------------------------------------------------------------ Phase 9 security layer
+
+@pytest.fixture(scope="session")
+def security_synthetic(tmp_path_factory):
+    """A third copy of the synthetic snapshot, for the app with the Phase 9 security layer."""
+    path = tmp_path_factory.mktemp("security_serving") / "synthetic.duckdb"
+    txns = load_script("make_synthetic_snapshot").make_synthetic_snapshot(path)
+    return path, txns
+
+
+@pytest.fixture(scope="session")
+def secure_app(security_synthetic, tmp_path_factory):
+    """The scorer app with the security layer. Tests replace .state.security's key store and
+    clock (security_env fixture) instead of rebuilding the app."""
+    from src.api.main import API_ROUTES, create_app, _log
+    from src.security.clock import FakeClock
+    from src.security.keys import KeyStore, create_key
+    from src.security.layer import SecurityConfig
+
+    store = tmp_path_factory.mktemp("keys") / "api_keys.json"
+    create_key(store, "bootstrap", ["score"], "public")
+    clock = FakeClock()
+    config = SecurityConfig(keys=KeyStore(store, clock=clock), routes=API_ROUTES, log=_log, clock=clock)
+    app = create_app(BUNDLE_DIR, security_synthetic[0], security=config)
+    app.state.security = config
+    yield app
+    app.state.store.close()
