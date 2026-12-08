@@ -22,7 +22,9 @@ class ScoreRequest(BaseModel):
 
     card_key: str = Field(pattern=r"^[0-9a-f]{32}$", description="pseudonymised card key (32 hex)")
     trans_ts: datetime = Field(description="local time without time zone, as in the data")
-    amt: float = Field(gt=0, allow_inf_nan=False)
+    # Phase 9: upper bound against absurd values; the data maximum is $28,948.90
+    # (1,852,394 rows of the serving snapshot, measured read-only 2026-12-08)
+    amt: float = Field(gt=0, le=100_000, allow_inf_nan=False)
     category: Category
     merch_lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
     merch_long: float = Field(ge=-180, le=180, allow_inf_nan=False)

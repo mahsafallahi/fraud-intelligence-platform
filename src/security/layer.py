@@ -1,7 +1,9 @@
 """The security layer as one pure ASGI middleware, shared by the scorer API and /ask (Phase 9).
 
 Order per request: request id -> per-address 401 budget (429) -> key check (401/403) ->
-rate limit and daily quota (429) -> handler. Default deny: every path
+rate limit and daily quota (429) -> content type (415) and body size (413) -> handler.
+The body of a limited route is read here, counted while reading (chunked bodies too), and
+handed to the app from memory; the app never sees a body over the limit. Default deny: every path
 needs a valid key except the routes declared open (/health, for the container health check).
 The middleware writes the request's single log line; the app adds its own fields to
 scope["state"]["log"] (request.state.log inside FastAPI).
@@ -28,6 +30,7 @@ class Route:
     per_key: Limit | None = None            # token bucket per (key, route)
     daily: int = 0                          # quota per (key, route) and UTC day
     global_: Limit | None = None            # token bucket per route, all keys together
+    body_limit: int | None = None           # POST body bytes; also requires application/json
 
 
 @dataclass
@@ -66,6 +69,42 @@ def _header(scope, name: bytes) -> str | None:
         if k.lower() == name:
             return v.decode("latin-1")
     return None
+
+
+async def _read_limited(scope, receive, limit: int) -> bytes | None:
+    """The whole body, or None as soon as it is longer than `limit` (declared or counted)."""
+    declared = _header(scope, b"content-length")
+    if declared is not None:
+        try:
+            if int(declared) > limit:
+                return None
+        except ValueError:
+            return None
+    chunks, size = [], 0
+    while True:
+        message = await receive()
+        if message["type"] == "http.disconnect":
+            break
+        chunk = message.get("body", b"")
+        size += len(chunk)
+        if size > limit:
+            return None
+        chunks.append(chunk)
+        if not message.get("more_body", False):
+            break
+    return b"".join(chunks)
+
+
+def _replay(body: bytes):
+    sent = False
+
+    async def receive():
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        return {"type": "http.disconnect"}
+    return receive
 
 
 class SecurityMiddleware:
@@ -123,6 +162,16 @@ class SecurityMiddleware:
                     if not d.ok:
                         event["error"] = d.code
                         return await send_error(send_wrapped, 429, d.code, {"Retry-After": d.retry_after})
+            if route is not None and route.body_limit is not None and scope["method"] == "POST":
+                ctype = (_header(scope, b"content-type") or "").split(";")[0].strip().lower()
+                if ctype != "application/json":
+                    event["error"] = "unsupported_media_type"
+                    return await send_error(send_wrapped, 415, "unsupported_media_type")
+                body = await _read_limited(scope, receive, route.body_limit)
+                if body is None:
+                    event["error"] = "payload_too_large"
+                    return await send_error(send_wrapped, 413, "payload_too_large")
+                receive = _replay(body)
             await self.app(scope, receive, send_wrapped)
         finally:
             event["status"] = status_box.get("status", 500)

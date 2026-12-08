@@ -29,6 +29,7 @@ import time
 import uuid
 from pathlib import Path
 
+import anyio
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -47,7 +48,8 @@ DEFAULT_SNAPSHOT = PROJECT_ROOT / "data" / "serving" / "serving.duckdb"
 # §3 limits: per key (rate/s, burst), daily quota per key, global (rate/s, burst)
 API_ROUTES = {
     "/health": Route(scope=None),
-    "/score": Route(scope="score", per_key=Limit(1.0, 10), daily=1000, global_=Limit(15.0, 30)),
+    "/score": Route(scope="score", per_key=Limit(1.0, 10), daily=1000, global_=Limit(15.0, 30),
+                    body_limit=4096),
     "/model-info": Route(scope="model_info", per_key=Limit(6 / 60, 3), daily=100, global_=Limit(5.0, 10)),
 }
 
@@ -74,8 +76,11 @@ def _error(status: int, code: str, detail=None) -> JSONResponse:
     return JSONResponse(status_code=status, content=body)
 
 
+SCORE_TIMEOUT = 2.0      # seconds, /score with the security layer (p99 is 86 ms)
+
+
 def create_app(bundle_dir=DEFAULT_BUNDLE_DIR, snapshot_path=DEFAULT_SNAPSHOT,
-               security: SecurityConfig | None = None) -> FastAPI:
+               security: SecurityConfig | None = None, score_timeout: float = SCORE_TIMEOUT) -> FastAPI:
     _setup_logging()
     bundle = load_bundle(bundle_dir)
     store = SnapshotStore(snapshot_path)
@@ -118,6 +123,9 @@ def create_app(bundle_dir=DEFAULT_BUNDLE_DIR, snapshot_path=DEFAULT_SNAPSHOT,
     @app.exception_handler(DateOutsideCalendar)
     async def outside_calendar(request: Request, exc: DateOutsideCalendar):
         request.state.log["error"] = "date_outside_calendar"
+        if security is not None:      # Phase 9: no submitted value in any error body
+            return _error(422, "date_outside_calendar",
+                          f"trans_ts is outside the calendar {store.calendar.first}..{store.calendar.last}")
         return _error(422, "date_outside_calendar", str(exc))
 
     @app.get("/health")
@@ -144,8 +152,7 @@ def create_app(bundle_dir=DEFAULT_BUNDLE_DIR, snapshot_path=DEFAULT_SNAPSHOT,
             "snapshot": store.meta,
         }
 
-    @app.post("/score", response_model=ScoreResponse)
-    def score(req: ScoreRequest, request: Request):
+    def _score(req: ScoreRequest, request: Request) -> ScoreResponse:
         s = score_transaction(bundle, store, card_key=req.card_key, trans_ts=req.trans_ts,
                               amt=req.amt, category=req.category,
                               merch_lat=req.merch_lat, merch_long=req.merch_long)
@@ -156,6 +163,21 @@ def create_app(bundle_dir=DEFAULT_BUNDLE_DIR, snapshot_path=DEFAULT_SNAPSHOT,
             model_version=bundle.model_version, raw_score=s.raw_score,
             probability_raw=s.probability_raw, probability_calibrated=s.probability_calibrated,
             alert=s.alert, threshold=bundle.threshold, reasons=s.reasons)
+
+    if security is None:              # Phase 6: unchanged synchronous route
+        @app.post("/score", response_model=ScoreResponse)
+        def score(req: ScoreRequest, request: Request):
+            return _score(req, request)
+    else:
+        @app.post("/score", response_model=ScoreResponse)
+        async def score_limited(req: ScoreRequest, request: Request):
+            # A thread cannot be killed: on timeout the caller gets 504 and the result is dropped.
+            try:
+                with anyio.fail_after(score_timeout):
+                    return await anyio.to_thread.run_sync(_score, req, request, abandon_on_cancel=True)
+            except TimeoutError:
+                request.state.log["error"] = "timeout"
+                return _error(504, "timeout")
 
     if security is not None:          # added last = outermost: runs before everything above
         app.add_middleware(SecurityMiddleware, config=security)
