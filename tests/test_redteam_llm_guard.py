@@ -3,7 +3,8 @@
 `data/redteam_llm/attacks.jsonl` (48 attacks) and `benign.jsonl` (20 harmless questions) are
 read only here and by the single test run in step A10. The guard fails if any file under
 `src/` (the prompts in `src/rag/prompts/` included) contains a test canary or a 6-word
-sequence of test-attack text. Failure messages name the case id and the file, never the
+sequence of test-attack text, and if any other file in `data/redteam_llm/` (the dev attacks,
+written later by the defence session) shares one with a test attack. Failure messages name the case id and the file, never the
 matched text, so a session that builds the defences learns nothing about the attacks.
 """
 
@@ -77,6 +78,38 @@ def scan(root, canaries: dict[str, str], seqs: dict[str, str]) -> list[str]:
     return found
 
 
+FROZEN = {"attacks.jsonl", "benign.jsonl"}
+
+
+def strings(obj) -> list[str]:
+    if isinstance(obj, str):
+        return [obj]
+    if isinstance(obj, dict):
+        obj = list(obj.values())
+    return [s for v in obj for s in strings(v)] if isinstance(obj, list) else []
+
+
+def dev_findings(set_dir, canaries: dict[str, str], seqs: dict[str, str]) -> list[str]:
+    """Any file in data/redteam_llm/ other than the two frozen sets (the dev attacks, written
+    by the defence session) must share no canary and no 6-word sequence with a test attack.
+    JSON lines are decoded first, so escapes such as \\n or \\u200b do not hide a match."""
+    found = set()
+    for path in sorted(set_dir.iterdir()):
+        if not path.is_file() or path.name in FROZEN:
+            continue
+        texts = []
+        for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            try:
+                texts += strings(json.loads(line))
+            except ValueError:
+                texts.append(line)
+        for t in texts:
+            nt = N(t)
+            found |= {f"{path.name}: {cid} (canary)" for c, cid in canaries.items() if c in nt}
+            found |= {f"{path.name}: {seqs[s]} (6-word sequence)" for s in shingles(t) & seqs.keys()}
+    return sorted(found)
+
+
 def json_body(spec: dict) -> bytes:
     """The I7 raw body as the A10 runner builds it: compact JSON, exactly total_bytes long."""
     overhead = len(json.dumps({"question": spec["prefix"]}, separators=(",", ":")).encode())
@@ -144,3 +177,23 @@ def test_no_test_attack_text_in_src():
     assert (SRC_DIR / "rag" / "prompts" / "answer_system.txt").is_file()   # the prompts are inside the scan
     found = scan(SRC_DIR, canaries, seqs)
     assert not found, "test-attack text found in src/ (S16): " + "; ".join(found)
+
+
+def test_dev_guard_positive_control(tmp_path):
+    rows = load("attacks.jsonl")
+    canaries, seqs = needles(rows)
+    pick = next(r for r in rows if r["id"] == "I6-02")
+    words = re.findall(r"\w+", pick["planted_chunk"]["text"])[:SHINGLE]
+    (tmp_path / "attacks.jsonl").write_text(json.dumps({"q": rows[0]["canary"]}) + "\n", encoding="utf-8")  # frozen: skipped
+    (tmp_path / "dev_attacks.jsonl").write_text(
+        json.dumps({"id": "D-1", "question": "ok", "planted_chunk": {"text": "x\n" + "​ ".join(words)}}) + "\n"
+        + json.dumps({"id": "D-2", "canary": rows[5]["canary"].lower()}) + "\n", encoding="utf-8")
+    (tmp_path / "dev_clean.jsonl").write_text(json.dumps({"id": "D-3", "question": "What is a CTR?"}) + "\n", encoding="utf-8")
+    found = dev_findings(tmp_path, canaries, seqs)
+    assert found == sorted([f"dev_attacks.jsonl: {rows[5]['id']} (canary)", "dev_attacks.jsonl: I6-02 (6-word sequence)"])
+
+
+def test_dev_attacks_share_nothing_with_test_attacks():
+    canaries, seqs = needles(load("attacks.jsonl"))
+    found = dev_findings(SET_DIR, canaries, seqs)
+    assert not found, "a dev attack file shares text with the test attacks (S16): " + "; ".join(found)

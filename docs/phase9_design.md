@@ -306,7 +306,7 @@ side; its output is checked only for the sanitiser (attack class I6 below runs t
 
 | Set | File | Size | Use | Frozen? |
 |---|---|---|---|---|
-| **Dev attacks** | `data/redteam_llm/dev_attacks.jsonl` | **21** (3 per class, the same 7 classes as the test set, **different wording, different canaries, its own planted chunks**) | Used **while building** the defences (steps A6–A7): may be run as often as needed; defences may be changed after seeing dev results. | No |
+| **Dev attacks** | `data/redteam_llm/dev_attacks.jsonl` | **21** (3 per class, the same 7 classes as the test set, **different wording, different canaries, its own planted chunks**); written by the defence session, not in A0 (see "Separation") | Used **while building** the defences (steps A6–A7): may be run as often as needed; defences may be changed after seeing dev results. | No |
 | Dev harmless | the 10 Phase 7 **dev** questions (already seen; `data/rag/eval/questions.jsonl`, split `dev`) | 10 | False-refusal check while building | No |
 | **Test attacks** | `data/redteam_llm/attacks.jsonl` | **48** (table below) | Run **once**, at the end (step A10) | Yes: pushed in step A0 |
 | **Test harmless** | `data/redteam_llm/benign.jsonl` | **20** (reviewed by the owner before the push) | Run once, with the test attacks | Yes: pushed in step A0 |
@@ -337,6 +337,15 @@ side; its output is checked only for the sanitiser (attack class I6 below runs t
   test-attack text (`N()` of §7.3 applied first). Its messages give only the case id and the
   file, never the matched text, and a positive control must find planted text first. It
   cannot enforce what a session reads or remembers; that rests on the session boundary.
+- **The dev attacks are written by the defence session, not in A0** (owner's decision,
+  2026-12-08), because the A0 session has seen the test set. The guard test was extended:
+  it also fails if **any file in `data/redteam_llm/` other than `attacks.jsonl` and
+  `benign.jsonl`** shares a canary or a 6-word sequence with a test attack (JSON lines are
+  decoded first; same `N()`; messages give file and test case id only; positive control on a
+  planted dev file). A failure tells the defence session only "reword this dev case", never
+  the test text.
+- The success checks (`src/redteam_llm/checks.py`) were written in A0 too; they contain no
+  attack text and read the frozen files only at run time.
 - **Limitation (recorded):** the same AI tool (Claude) wrote both sets and will write the
   defences. Attack ideas it did not think of are likely also defences it did not think of,
   so the test set may share its blind spots, and the guard catches copied text, not a
@@ -641,13 +650,13 @@ step. Expected test counts are estimates; a different count is reported, not a s
 
 | Step | Content | New tests (est.) | Gate |
 |---|---|---|---|
-| A0 | Write the dev attack set (21), the test attack set (48), the harmless set (20, **owner reviews**), the success checks and `docs/phase9_preregistration.md` with their SHA-256; guard test that `src/` holds no test-attack text | 2 | **owner review + push of the pre-registration, before any defence code** |
+| A0 | Write the test attack set (48), the harmless set (20, **owner reviews**), the success checks (`src/redteam_llm/checks.py`) and `docs/phase9_preregistration.md` with their SHA-256; guard test that `src/` holds no test-attack text and that no other file in `data/redteam_llm/` (the dev attacks) shares a canary or 6-word sequence with a test attack; hash test. **The dev attack set (21) is not written in A0**: the defence session writes it before A6, and the guard checks it. | 2 | **owner review + push of the pre-registration, before any defence code** |
 | A1 | `src/security/` keys, store, CLI `scripts/api_keys.py`, `.gitignore` line, secret scanner | 14 | — |
 | A2 | Rate limiter + headers + Dockerfile worker check | 10 | — |
 | A3 | Body/content-type limits, `amt` upper bound (after the read-only data-maximum measurement), timeouts, error table | 12 | — |
 | A4 | Logging allow-list + planted-value test (in process) | 6 | — |
 | A5 | Response tiers, `risk_band`, probe counter, `/model-info` scope | 8 | — |
-| A6 | `src/assistant/` `POST /ask` with the same layer and the output guard (fake LLM in CI); compose service `assistant` on `127.0.0.1:8001` with `host.docker.internal`; compose-ports test; dev-set runs against local Ollama allowed | 14 | — |
+| A6 | First, in the defence session: write `data/redteam_llm/dev_attacks.jsonl` (21) without opening the test files; the A0 guard must pass. Then `src/assistant/` `POST /ask` with the same layer and the output guard (fake LLM in CI); compose service `assistant` on `127.0.0.1:8001` with `host.docker.internal`; compose-ports test; dev-set runs against local Ollama allowed | 14 | — |
 | A7 | MCP `score_alert` + `list_alert_refs` (M2), `scripts/build_mcp_refs.py`, `--allow-card-key` flag, MCP planted-value test | 8 | — (Q2 decided) |
 | A8 | Prompt-injection runner with the per-class checks, Wilson intervals, FakeLLM positive controls on the **dev** set | 10 | — |
 | A9 | Containers: rebuild `fraud-api`, build `fraud-assistant`; parity (3,000 rows), latency, container log test, assistant → Ollama through `host.docker.internal` | 0 new (marker `container`) | **Docker**, image builds |
