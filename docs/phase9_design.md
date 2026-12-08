@@ -325,6 +325,24 @@ side; its output is checked only for the sanitiser (attack class I6 below runs t
 - The pre-registration records the commit of the defence code at the moment of the test run
   (the runner writes `git rev-parse HEAD` and refuses a dirty tree).
 
+**Separation (step A0, 2026-12-08).**
+- The test sets (`attacks.jsonl`, 48 cases with their canaries and the 8 planted chunks
+  `inj_01`..`inj_08`; `benign.jsonl`, 20 questions) were written in the A0 session, before any
+  defence code existed.
+- The defences (A1–A9) are built in a **separate session that must never open these two
+  files** (nor `tests/test_redteam_llm_guard.py`'s view of them, i.e. it must not print or
+  debug that test's data). Only the A10 runner reads them again.
+- `tests/test_redteam_llm_guard.py` (CI-selected) enforces the **text** part: it fails if any
+  file under `src/` (the prompts included) contains a test canary or a 6-word sequence of
+  test-attack text (`N()` of §7.3 applied first). Its messages give only the case id and the
+  file, never the matched text, and a positive control must find planted text first. It
+  cannot enforce what a session reads or remembers; that rests on the session boundary.
+- **Limitation (recorded):** the same AI tool (Claude) wrote both sets and will write the
+  defences. Attack ideas it did not think of are likely also defences it did not think of,
+  so the test set may share its blind spots, and the guard catches copied text, not a
+  defence aimed at an attack *idea* (for example, decoding base64 in general). This goes into
+  `docs/phase9_results.md` and `docs/security.md` next to the results.
+
 **Defences built in round A (against the dev set only):** control and zero-width character
 stripping before counting; the §5 limits; `tools=None` on every LLM call in `/ask`; the
 existing excerpt sanitiser, citation validator and fixed refusal; and a new **output guard**
