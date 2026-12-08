@@ -40,6 +40,7 @@ from src.api.schemas import ScoreRequest, ScoreResponse
 from src.api.scoring import score_transaction
 from src.security.keys import KeyStore
 from src.security.layer import Route, SecurityConfig, SecurityMiddleware
+from src.security.probe import PROBE_LIMIT, ProbeCounter, public_body, risk_band
 from src.security.logs import EventLogger
 from src.security.ratelimit import Limit
 
@@ -51,7 +52,8 @@ API_ROUTES = {
     "/health": Route(scope=None),
     "/score": Route(scope="score", per_key=Limit(1.0, 10), daily=1000, global_=Limit(15.0, 30),
                     body_limit=4096),
-    "/model-info": Route(scope="model_info", per_key=Limit(6 / 60, 3), daily=100, global_=Limit(5.0, 10)),
+    "/model-info": Route(scope="model_info", per_key=Limit(6 / 60, 3), daily=100, global_=Limit(5.0, 10),
+                         tiers=("analyst",)),
 }
 
 logger = logging.getLogger("fraud_api")
@@ -153,12 +155,29 @@ def create_app(bundle_dir=DEFAULT_BUNDLE_DIR, snapshot_path=DEFAULT_SNAPSHOT,
             "snapshot": store.meta,
         }
 
-    def _score(req: ScoreRequest, request: Request) -> ScoreResponse:
+    probes = ProbeCounter(lambda: security.clock.time()) if security is not None else None
+
+    def _score(req: ScoreRequest, request: Request):
+        tier = getattr(request.state, "tier", None) if security is not None else "analyst"
+        if tier == "public" and req.client_ref is not None:      # an echo field gives a public caller nothing
+            request.state.log["error"] = "validation_error"
+            return _error(422, "validation_error", [{"loc": ["body", "client_ref"], "type": "extra_forbidden",
+                                                     "msg": "client_ref is not accepted for public keys"}])
+        if probes is not None:
+            n = probes.count(request.state.key_id, req.card_key)
+            if n == PROBE_LIMIT + 1:
+                security.log({"event": "probe_suspect", "request_id": request.state.request_id,
+                              "key_id": request.state.key_id, "probe_count": n})
         s = score_transaction(bundle, store, card_key=req.card_key, trans_ts=req.trans_ts,
                               amt=req.amt, category=req.category,
                               merch_lat=req.merch_lat, merch_long=req.merch_long)
+        band = risk_band(s.probability_raw, bundle.threshold)
         request.state.log.update({"model_version": bundle.model_version, "alert": s.alert,
                                   "probability_calibrated": round(s.probability_calibrated, 3)})
+        if security is not None:
+            request.state.log["risk_band"] = band
+        if tier == "public":
+            return JSONResponse(public_body(request.state.request_id, bundle.model_version, s.alert, band, s.reasons))
         return ScoreResponse(
             request_id=request.state.request_id, client_ref=req.client_ref,
             model_version=bundle.model_version, raw_score=s.raw_score,

@@ -32,6 +32,7 @@ class Route:
     daily: int = 0                          # quota per (key, route) and UTC day
     global_: Limit | None = None            # token bucket per route, all keys together
     body_limit: int | None = None           # POST body bytes; also requires application/json
+    tiers: tuple | None = None              # key tiers allowed on this route (None = any)
 
 
 @dataclass
@@ -152,7 +153,8 @@ class SecurityMiddleware:
                                             {"WWW-Authenticate": "Bearer"})
                 event["tier"] = auth.tier
                 state["tier"], state["key_id"] = auth.tier, auth.key_id
-                if route is not None and route.scope not in auth.scopes:
+                if route is not None and (route.scope not in auth.scopes
+                                          or (route.tiers is not None and auth.tier not in route.tiers)):
                     event["scope"] = route.scope
                     event["error"] = "insufficient_scope"
                     return await send_error(send_wrapped, 403, "insufficient_scope")
