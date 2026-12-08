@@ -1,0 +1,13 @@
+# Regulation assistant (Phase 9, POST /ask): runtime dependencies of the assistant image only.
+# Measured in step A6: src/assistant + src/rag at query time import the web stack, numpy,
+# pandas with pyarrow (the index is parquet) and requests (Ollama over HTTP). No lightgbm,
+# scipy or duckdb. Versions equal .venv / constraints-ci.txt.
+# The image installs requirements-assistant.lock (every package pinned, Linux, Python 3.14).
+fastapi==0.161.1
+starlette==1.9.0
+uvicorn==0.54.0
+pydantic==2.14.1
+numpy==2.5.3
+pandas==3.0.5
+pyarrow==25.0.1
+requests==2.34.2

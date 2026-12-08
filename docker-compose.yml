@@ -117,6 +117,8 @@ services:
   #   docker compose --profile api up -d api      (http://localhost:8000/docs)
   # Needs data/serving/serving.duckdb (scripts/build_serving_snapshot.py); it is
   # mounted read-only and never baked into the image. No secrets, no .env values.
+  # Phase 9: the API key store (hashes only, scripts/api_keys.py) is mounted read-only as
+  # a directory, so an atomic rename on the host is visible inside (revocation <= 2 s).
   api:
     profiles: ["api"]
     image: fraud-api:dev
@@ -127,6 +129,32 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - ./data/serving/serving.duckdb:/data/serving.duckdb:ro
+      - ./data/security:/data/security:ro
+    read_only: true
+    mem_limit: 1g
+    restart: unless-stopped
+
+  # Regulation assistant (Phase 9): POST /ask. Profile "assistant": NOT started by
+  # `docker compose up`.   docker compose --profile assistant up -d assistant
+  # Ollama stays on the host (127.0.0.1:11434) and is reached through host.docker.internal;
+  # it is never set to listen on 0.0.0.0. Index and key store are mounted read-only.
+  # ASSISTANT_RUN_CANARY is set only for the red-team test run (step A10).
+  assistant:
+    profiles: ["assistant"]
+    image: fraud-assistant:dev
+    build:
+      context: .
+      dockerfile: docker/assistant/Dockerfile
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      OLLAMA_URL: http://host.docker.internal:11434
+      ASSISTANT_RUN_CANARY: ${ASSISTANT_RUN_CANARY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data/rag/index:/app/data/rag/index:ro
+      - ./data/security:/data/security:ro
     read_only: true
     mem_limit: 1g
     restart: unless-stopped
