@@ -39,12 +39,17 @@ from src.api.schemas import ScoreRequest, ScoreResponse
 from src.api.scoring import score_transaction
 from src.security.keys import KeyStore
 from src.security.layer import Route, SecurityConfig, SecurityMiddleware
+from src.security.ratelimit import Limit
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BUNDLE_DIR = PROJECT_ROOT / "models" / "F"
 DEFAULT_SNAPSHOT = PROJECT_ROOT / "data" / "serving" / "serving.duckdb"
-API_ROUTES = {"/health": Route(scope=None), "/score": Route(scope="score"),
-              "/model-info": Route(scope="model_info")}
+# §3 limits: per key (rate/s, burst), daily quota per key, global (rate/s, burst)
+API_ROUTES = {
+    "/health": Route(scope=None),
+    "/score": Route(scope="score", per_key=Limit(1.0, 10), daily=1000, global_=Limit(15.0, 30)),
+    "/model-info": Route(scope="model_info", per_key=Limit(6 / 60, 3), daily=100, global_=Limit(5.0, 10)),
+}
 
 logger = logging.getLogger("fraud_api")
 
@@ -165,6 +170,9 @@ def security_from_env(clock=None) -> SecurityConfig:
     _setup_logging()
     kwargs = {"clock": clock} if clock is not None else {}
     keys = KeyStore(path, on_event=_log, **kwargs)
+    # one process = one set of in-memory limits; uvicorn reads UVICORN_WORKERS (Dockerfile)
+    _log({"event": "security_startup", "workers": int(os.environ.get("UVICORN_WORKERS", "1")),
+          "key_store_keys": len(keys)})
     return SecurityConfig(keys=keys, routes=API_ROUTES, log=_log, **kwargs)
 
 

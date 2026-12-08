@@ -1,6 +1,7 @@
 """The security layer as one pure ASGI middleware, shared by the scorer API and /ask (Phase 9).
 
-Order per request: request id -> key check (401/403) -> handler. Default deny: every path
+Order per request: request id -> per-address 401 budget (429) -> key check (401/403) ->
+rate limit and daily quota (429) -> handler. Default deny: every path
 needs a valid key except the routes declared open (/health, for the container health check).
 The middleware writes the request's single log line; the app adds its own fields to
 scope["state"]["log"] (request.state.log inside FastAPI).
@@ -16,11 +17,17 @@ from starlette.datastructures import MutableHeaders
 
 from src.security.clock import SystemClock
 from src.security.keys import KeyStore
+from src.security.ratelimit import Limit, RateLimiter
+
+UNAUTH_LIMIT = Limit(rate=30 / 60, burst=30)          # failed key checks per client address
 
 
 @dataclass(frozen=True)
 class Route:
     scope: str | None                       # required key scope; None = open (no key needed)
+    per_key: Limit | None = None            # token bucket per (key, route)
+    daily: int = 0                          # quota per (key, route) and UTC day
+    global_: Limit | None = None            # token bucket per route, all keys together
 
 
 @dataclass
@@ -29,6 +36,11 @@ class SecurityConfig:
     routes: dict[str, Route]                # path -> Route (exact match)
     log: Callable[[dict], None]
     clock: object = field(default_factory=SystemClock)
+    limiter: RateLimiter | None = None
+
+    def __post_init__(self):
+        if self.limiter is None:
+            self.limiter = RateLimiter(self.clock)
 
     def route(self, path: str) -> Route | None:
         return self.routes.get(path)
@@ -85,11 +97,16 @@ class SecurityMiddleware:
 
         try:
             if route is None or route.scope is not None:
+                address = (scope.get("client") or ("?",))[0]      # memory only, never logged
+                if cfg.limiter.address_blocked(address, UNAUTH_LIMIT):
+                    event["rate"] = event["error"] = "rate_limited"
+                    return await send_error(send_wrapped, 429, "rate_limited", {"Retry-After": 60})
                 auth = cfg.keys.check(_header(scope, b"authorization"))
                 event["auth"] = auth.reason
                 if auth.key_id is not None:
                     event["key_id"] = auth.key_id
                 if not auth.ok:
+                    cfg.limiter.address_failed(address, UNAUTH_LIMIT)
                     event["error"] = "invalid_api_key"
                     return await send_error(send_wrapped, 401, "invalid_api_key",
                                             {"WWW-Authenticate": "Bearer"})
@@ -99,6 +116,13 @@ class SecurityMiddleware:
                     event["scope"] = route.scope
                     event["error"] = "insufficient_scope"
                     return await send_error(send_wrapped, 403, "insufficient_scope")
+                if route is not None and route.per_key is not None:
+                    d = cfg.limiter.check(auth.key_id, path, route.per_key, route.daily, route.global_)
+                    extra_headers.update(d.headers)
+                    event["rate"] = "ok" if d.ok else d.code
+                    if not d.ok:
+                        event["error"] = d.code
+                        return await send_error(send_wrapped, 429, d.code, {"Retry-After": d.retry_after})
             await self.app(scope, receive, send_wrapped)
         finally:
             event["status"] = status_box.get("status", 500)

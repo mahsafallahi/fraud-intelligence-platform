@@ -36,7 +36,7 @@ USER 10001
 # OMP_NUM_THREADS=1: one-row predictions are slower with a thread pool
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    OMP_NUM_THREADS=1 \
+    OMP_NUM_THREADS=1     UVICORN_WORKERS=1 \
     BUNDLE_DIR=/app/models/F \
     SNAPSHOT_PATH=/data/serving.duckdb
 

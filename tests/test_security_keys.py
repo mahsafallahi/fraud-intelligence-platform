@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.security.clock import FakeClock
+from src.security.ratelimit import RateLimiter
 from src.security.keys import (KEY_RE, KeyStore, KeyStoreError, create_key, list_keys, read_store,
                                revoke_key, rotate_key)
 from tests.conftest import load_script
@@ -27,6 +28,7 @@ class Env:
         self.config = app.state.security
         self.config.keys = KeyStore(self.store, clock=self.clock)
         self.config.clock = self.clock
+        self.config.limiter = RateLimiter(self.clock)          # fresh buckets per test
         self.client = TestClient(app)
 
     def score(self, key, body, scheme="Bearer"):
