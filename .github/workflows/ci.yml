@@ -6,6 +6,10 @@
 #   machine (docs/api_design.md, docs/rag_design.md). No LLM or embedding calls in CI.
 # - The container is smoke-tested with a synthetic snapshot, generated here,
 #   and the REAL committed model bundle (its hashes are checked at startup).
+# - Phase 9: the API refuses to start without an API key store. The docker job proves
+#   that, then creates a throw-away test key store at run time (synthetic owner, 1-day
+#   expiry, hashes only), masks the key in the log and sends it in the smoke test.
+#   Nothing key-related is committed; the store lives in build/ on the runner only.
 name: ci
 
 on:
@@ -86,10 +90,32 @@ jobs:
           echo "image size: $((size / 1000000)) MB"
           test "$size" -le 700000000
 
-      - name: Start the container (read-only, snapshot mounted read-only)
+      - name: Without a key store the container must not start
+        run: |
+          set +e
+          timeout 60 docker run --rm --read-only \
+            -v "$PWD/build/synthetic.duckdb:/data/serving.duckdb:ro" fraud-api:ci > nokeys.log 2>&1
+          code=$?
+          set -e
+          tail -n 3 nokeys.log
+          echo "exit code without a key store: $code"
+          test "$code" -ne 0 && test "$code" -ne 124      # stopped by itself, not by the timeout
+
+      - name: Test key store (run time only, key masked)
+        run: |
+          key=$(python scripts/api_keys.py --store build/security/api_keys.json create \
+                  --owner ci-smoke --scopes score,model_info --tier analyst --days 1 | tail -n 1)
+          echo "::add-mask::$key"
+          echo "API_KEY=$key" >> "$GITHUB_ENV"
+          # the container runs as uid 10001; the store holds hashes only and lives on this runner
+          chmod 755 build/security && chmod 644 build/security/api_keys.json
+          python scripts/api_keys.py --store build/security/api_keys.json list
+
+      - name: Start the container (read-only, snapshot and key store mounted read-only)
         run: |
           docker run -d --name api --read-only -p 127.0.0.1:8000:8000 \
-            -v "$PWD/build/synthetic.duckdb:/data/serving.duckdb:ro" fraud-api:ci
+            -v "$PWD/build/synthetic.duckdb:/data/serving.duckdb:ro" \
+            -v "$PWD/build/security:/data/security:ro" fraud-api:ci
           for i in $(seq 1 30); do
             if curl -fs http://127.0.0.1:8000/health; then echo; exit 0; fi
             sleep 2
@@ -100,20 +126,28 @@ jobs:
         run: |
           test "$(docker exec api id -u)" != "0"
           python - <<'EOF'
-          import hashlib, json, urllib.error, urllib.request
+          import hashlib, json, os, urllib.error, urllib.request
 
           BASE = "http://127.0.0.1:8000"
           card = hashlib.md5(b"synthetic-card-A").hexdigest()
+          KEY = os.environ["API_KEY"]
 
-          def call(path, body=None):
+          def call(path, body=None, key=KEY):
               data = None if body is None else json.dumps(body).encode()
-              req = urllib.request.Request(BASE + path, data=data,
-                                           headers={"Content-Type": "application/json"})
+              headers = {"Content-Type": "application/json"}
+              if key is not None:
+                  headers["Authorization"] = f"Bearer {key}"
+              req = urllib.request.Request(BASE + path, data=data, headers=headers)
               try:
                   with urllib.request.urlopen(req, timeout=10) as r:
                       return r.status, json.loads(r.read())
               except urllib.error.HTTPError as e:
                   return e.code, json.loads(e.read())
+
+          status, out = call("/model-info", key=None)
+          assert status == 401 and out == {"code": "invalid_api_key"}, out
+          status, out = call("/health", key=None)
+          assert status == 200, out
 
           manifest = json.load(open("models/F/manifest.json"))
           status, info = call("/model-info")
@@ -145,6 +179,7 @@ jobs:
           docker logs api > api.log 2>&1
           cat api.log
           ! grep -E '[0-9a-f]{32}' api.log
+          ! grep -F "$API_KEY" api.log           # the key never reaches the log
 
       - name: Remove the container
         if: always()
