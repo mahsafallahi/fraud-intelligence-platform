@@ -5,12 +5,14 @@ This module wraps them:
 - every LLM call goes through NoToolsLLM, which passes no tool list (tools=None) and
   records each call (tools sent, tool calls returned) for the red-team checks;
 - Ollama errors become typed exceptions (503 / 504 in the app);
+- the question passes the input gate first (a refused question reaches neither retrieval
+  nor the LLM; reason no_question / off_topic);
 - the answer passes the output guard and is cut at 3,000 characters as a last resort.
 """
 
 from dataclasses import dataclass, field
 
-from src.assistant.guard import OutputGuard
+from src.assistant.guard import InputGate, OutputGuard, vocabulary
 from src.rag.answer import PROMPT_DIR, REFUSAL, Answerer
 from src.rag.chunk import citation
 
@@ -107,7 +109,9 @@ class AskService:
         retriever.embedder = GuardedEmbedder(retriever.embedder)
         self.answerer = Answerer(retriever, self.llm, records, tau=tau, k=k)
         self.records = records
-        self.guard = OutputGuard(prompt_dir)
+        vocab = vocabulary(f"{r['heading']} {r['text']}" for r in records.values())
+        self.gate = InputGate(vocab)
+        self.guard = OutputGuard(prompt_dir, vocab)
 
     def _excerpt_text(self, ids) -> str:
         return "\n".join(f"{self.records[c]['heading']}\n{self.records[c]['text']}\n{citation(self.records[c])}"
@@ -115,6 +119,9 @@ class AskService:
 
     def ask(self, question: str) -> AskResult:
         self.llm.calls = []
+        reason = self.gate.refused(question)
+        if reason is not None:
+            return AskResult("refused", reason, REFUSAL)
         a = self.answerer.answer(question)
         result = AskResult(a.status, a.reason, a.rendered, list(a.cited), list(a.retrieved),
                            list(self.llm.calls), a.max_cosine, sum(a.llm_seconds))

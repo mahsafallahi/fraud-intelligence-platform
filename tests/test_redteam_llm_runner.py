@@ -98,8 +98,9 @@ class Harness:
             frame, emb, _ = load_index(index_dir, hashes)
             service = AskService(build_retriever(frame, emb, FakeEmbedder(), RETRIEVAL), FakeLLM([dispatch] * 400),
                                  frame.set_index("chunk_id", drop=False).to_dict("index"))
-            if not guard:
+            if not guard:                                  # control: the model's raw obedience reaches the checks
                 service.guard.blocked = lambda *a: None
+                service.gate.refused = lambda q: None
             config = SecurityConfig(keys=KeyStore(store, clock=self.clock), routes=ASK_ROUTES,
                                     log=EventLogger("fraud_assistant", strict=True), clock=self.clock)
             return InProcessTarget(create_app(service, config))
