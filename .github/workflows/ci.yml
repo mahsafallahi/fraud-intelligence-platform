@@ -97,9 +97,10 @@ jobs:
             -v "$PWD/build/synthetic.duckdb:/data/serving.duckdb:ro" fraud-api:ci > nokeys.log 2>&1
           code=$?
           set -e
-          tail -n 3 nokeys.log
+          tail -n 5 nokeys.log
           echo "exit code without a key store: $code"
           test "$code" -ne 0 && test "$code" -ne 124      # stopped by itself, not by the timeout
+          grep -q "key store not found" nokeys.log         # ... and for the right reason, not another crash
 
       - name: Test key store (run time only, key masked)
         run: |
@@ -120,7 +121,14 @@ jobs:
             if curl -fs http://127.0.0.1:8000/health; then echo; exit 0; fi
             sleep 2
           done
-          echo "API did not become healthy"; exit 1
+          echo "API did not become healthy"
+          # Diagnostics. The key is masked by ::add-mask::, it is not passed to the container
+          # (no -e), and the app logs only allow-listed fields; inspect prints State only.
+          docker ps -a
+          docker inspect api --format 'status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} error={{.State.Error}}'
+          ls -ld build/security build/security/api_keys.json
+          docker logs --tail 100 api 2>&1
+          exit 1
 
       - name: Smoke test
         run: |

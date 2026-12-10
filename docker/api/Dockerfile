@@ -28,6 +28,9 @@ WORKDIR /app
 COPY src/__init__.py src/
 COPY src/models/__init__.py src/models/features.py src/models/calibration.py src/models/
 COPY src/api/ src/api/
+# Phase 9 security layer (keys, limits, log allow-list); tests/test_docker_images.py checks
+# that every module the entry point imports is copied
+COPY src/security/ src/security/
 COPY models/F/ models/F/
 
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app

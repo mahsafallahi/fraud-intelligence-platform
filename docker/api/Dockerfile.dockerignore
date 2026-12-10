@@ -9,6 +9,7 @@
 !src/models/features.py
 !src/models/calibration.py
 !src/api/*.py
+!src/security/*.py
 !models/F/*
 
 # Never in the context, even if a rule above is widened later
