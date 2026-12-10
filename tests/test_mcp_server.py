@@ -72,7 +72,7 @@ def tools(synthetic, fake_index):
 
 @pytest.fixture
 def server(tools):
-    return build_server(*tools)
+    return build_server(*tools, allow_card_key=True)   # Phase 9: off by default
 
 
 def run(server, *calls):
@@ -244,7 +244,7 @@ def test_unexpected_error_returns_only_internal_error(tools, txn, monkeypatch, c
 
     monkeypatch.setattr(mod, "score_transaction", boom)
     with caplog.at_level(logging.DEBUG):
-        (r,) = run(build_server(*tools), ("score_transaction", txn))
+        (r,) = run(build_server(*tools, allow_card_key=True), ("score_transaction", txn))
     assert r.is_error and r.structured_content == {"code": "internal_error"}
     assert r.content[0].text == '{"code": "internal_error"}'
     lines = log_lines(caplog)
@@ -304,7 +304,8 @@ def stdio_session(args: list[str], errlog_path, *calls):
 def test_end_to_end_over_stdio_with_the_sdk_client(synthetic, fake_index, txn, tmp_path):
     errlog = tmp_path / "stderr.txt"
     names, (score, bad, search, unknown) = stdio_session(
-        ["--snapshot", str(synthetic[0]), "--index-dir", str(fake_index), "--embedder", "fake"], errlog,
+        ["--snapshot", str(synthetic[0]), "--index-dir", str(fake_index), "--embedder", "fake",
+         "--allow-card-key", "--refs", str(tmp_path / "no_refs.json")], errlog,
         ("score_transaction", txn), ("score_transaction", {**txn, "card_key": "e" * 32}),
         ("search_regulations", {"query": QUERY, "k": 1}), ("delete_everything", {}))
     assert names == ["score_transaction", "search_regulations"]
@@ -390,7 +391,7 @@ def test_score_equals_the_in_process_api_on_real_test_period_rows():
 
     store = SnapshotStore(SERVING_DB)
     try:
-        server = build_server(Scorer(load_bundle(BUNDLE_DIR), store), lambda a: {})
+        server = build_server(Scorer(load_bundle(BUNDLE_DIR), store), lambda a: {}, allow_card_key=True)
         results = run(server, *[("score_transaction", bodies[i]) for i in pick])
     finally:
         store.close()
@@ -417,7 +418,7 @@ def test_real_server_end_to_end_over_stdio(real_search, tmp_path):
            "merch_lat": 40.0, "merch_long": -75.0}
     errlog = tmp_path / "stderr.txt"
     names, (score, search) = stdio_session(
-        [], errlog, ("score_transaction", txn),
+        ["--allow-card-key", "--refs", str(tmp_path / "no_refs.json")], errlog, ("score_transaction", txn),
         ("search_regulations", {"query": "How long must a bank keep SAR records?", "k": 3}))
     assert names == ["score_transaction", "search_regulations"]
     assert not score.is_error and set(score.structured_content) == OUTPUT_FIELDS

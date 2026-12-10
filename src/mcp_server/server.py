@@ -31,13 +31,16 @@ from mcp.server.lowlevel import Server
 from mcp.server.stdio import stdio_server
 from mcp.shared.exceptions import MCPError
 
-from src.mcp_server.tools import (MAX_K, RegulationSearch, Scorer, ScoreOutput, SearchArgs,
-                                  SearchOutput, ToolFailure, score_input_schema)
+from src.mcp_server.refs import AlertRefs
+from src.mcp_server.tools import (MAX_K, ListAlertRefs, ListRefsArgs, ListRefsOutput, RegulationSearch,
+                                  ScoreAlert, Scorer, ScoreOutput, SearchArgs, SearchOutput, ToolFailure,
+                                  score_input_schema)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BUNDLE_DIR = PROJECT_ROOT / "models" / "F"
 DEFAULT_SNAPSHOT = PROJECT_ROOT / "data" / "serving" / "serving.duckdb"
 DEFAULT_INDEX_DIR = PROJECT_ROOT / "data" / "rag" / "index"
+DEFAULT_REFS = PROJECT_ROOT / "data" / "mcp" / "txn_refs.json"
 PREREGISTRATION = PROJECT_ROOT / "data" / "rag" / "eval" / "preregistration.json"
 SERVER_NAME = "fraud-intelligence"
 
@@ -71,6 +74,29 @@ SCORE_SPEC = types.Tool(
         "profile features age_band and urban are hidden). Decision support only."),
     input_schema=score_input_schema(),
     output_schema=ScoreOutput.model_json_schema(),
+    annotations=READ_ONLY,
+)
+
+
+SCORE_ALERT_SPEC = types.Tool(
+    name="score_alert",
+    title="Score one alert by its reference (model F)",
+    description=(
+        "Scores the transaction behind an opaque reference from list_alert_refs with the Phase 6 "
+        "fraud model F. The card token, time, amount and location are resolved on the server and "
+        "never shown. Same output as score_transaction. Decision support only."),
+    input_schema=ScoreAlert.input_schema,
+    output_schema=ScoreOutput.model_json_schema(),
+    annotations=READ_ONLY,
+)
+
+LIST_REFS_SPEC = types.Tool(
+    name="list_alert_refs",
+    title="List alert references",
+    description=("Lists opaque references of model F's alerts in the replay quarter, with the alert "
+                 "day and the merchant category only (at most 20)."),
+    input_schema=ListRefsArgs.model_json_schema(),
+    output_schema=ListRefsOutput.model_json_schema(),
     annotations=READ_ONLY,
 )
 
@@ -110,13 +136,22 @@ def error_result(code: str, detail=None) -> types.CallToolResult:
     return _result(body, is_error=True)
 
 
-def build_server(scorer, search) -> Server:
-    """The MCP server for the given tool callables (real or test doubles)."""
+def build_server(scorer, search, refs: AlertRefs | None = None, allow_card_key: bool = False) -> Server:
+    """The MCP server for the given tool callables (real or test doubles).
+
+    Phase 9 (M2): score_transaction(card_key, ...) is listed only with allow_card_key
+    (--allow-card-key / MCP_ALLOW_CARD_KEY=1); without it a call is an unknown tool (-32602).
+    score_alert and list_alert_refs are listed when a ref map is loaded.
+    """
     setup_logging()
-    tools = {e.spec.name: e for e in (
-        ToolEntry(SEARCH_SPEC, search, RegulationSearch.log_fields),
-        ToolEntry(SCORE_SPEC, scorer, Scorer.log_fields),
-    )}
+    entries = [ToolEntry(SEARCH_SPEC, search, RegulationSearch.log_fields)]
+    if refs is not None:
+        alert = ScoreAlert(scorer, refs)
+        entries += [ToolEntry(SCORE_ALERT_SPEC, alert, Scorer.log_fields),
+                    ToolEntry(LIST_REFS_SPEC, ListAlertRefs(refs), ListAlertRefs.log_fields)]
+    if allow_card_key:
+        entries.append(ToolEntry(SCORE_SPEC, scorer, Scorer.log_fields))
+    tools = {e.spec.name: e for e in entries}
     limiter = anyio.CapacityLimiter(1)   # one call at a time, off the event loop
 
     async def list_tools(ctx, params) -> types.ListToolsResult:
@@ -140,13 +175,15 @@ def build_server(scorer, search) -> Server:
             event.update(status="error", error=f"internal_error:{type(exc).__name__}")
             return error_result("internal_error")
         finally:
+            if isinstance(entry.run, ScoreAlert):          # never the ref itself, only whether it resolved
+                event["ref_known"] = bool(entry.run.last_ref_known)
             event["latency_ms"] = round(1000 * (time.perf_counter() - start), 2)
             _log(event)
 
     return Server(SERVER_NAME, version="1", on_list_tools=list_tools, on_call_tool=call_tool,
-                  instructions=("Two read-only tools: search_regulations (US AML regulation excerpts "
-                                "with citations) and score_transaction (fraud model F on a replay "
-                                "snapshot). Neither calls an LLM."))
+                  instructions=("Read-only tools: search_regulations (US AML regulation excerpts with "
+                                "citations), list_alert_refs and score_alert (fraud model F on a replay "
+                                "snapshot, by opaque reference). None of them calls an LLM."))
 
 
 def pinned_index_sha256(path: Path = PREREGISTRATION) -> str:
@@ -185,6 +222,11 @@ def main(argv=None) -> int:
     parser.add_argument("--index-dir", default=os.environ.get("RAG_INDEX_DIR", DEFAULT_INDEX_DIR))
     parser.add_argument("--embedder", choices=["ollama", "fake"], default="ollama",
                         help="fake = hashed bag of words, for tests with a fake index only")
+    parser.add_argument("--refs", default=os.environ.get("MCP_REFS_PATH", DEFAULT_REFS),
+                        help="txn_ref map (scripts/build_mcp_refs.py); score_alert is offered only if it exists")
+    parser.add_argument("--allow-card-key", action="store_true",
+                        default=os.environ.get("MCP_ALLOW_CARD_KEY") == "1",
+                        help="also offer score_transaction(card_key, ...); off by default")
     args = parser.parse_args(argv)
     setup_logging()
 
@@ -199,10 +241,21 @@ def main(argv=None) -> int:
     except Exception as exc:  # local files only: names and hashes, never request data
         _log({"event": "startup_failed", "error": type(exc).__name__, "detail": str(exc)})
         return 1
-    _log({"event": "startup", "model_version": scorer.bundle.model_version,
-          "snapshot_built_at": store.meta.get("built_at"), "n_chunks": len(search.records)})
+    refs = None
     try:
-        anyio.run(serve_stdio, build_server(scorer, search))
+        if Path(args.refs).is_file():
+            refs = AlertRefs.load(args.refs)
+    except Exception as exc:   # a broken map stops the server; no contents in the log
+        _log({"event": "startup_failed", "error": type(exc).__name__})
+        store.close()
+        return 1
+    _log({"event": "startup", "model_version": scorer.bundle.model_version,
+          "snapshot_built_at": store.meta.get("built_at"), "n_chunks": len(search.records),
+          "n_refs": len(refs) if refs is not None else 0,
+          "refs_sha256": refs.sha256 if refs is not None else None,
+          "allow_card_key": args.allow_card_key})
+    try:
+        anyio.run(serve_stdio, build_server(scorer, search, refs, allow_card_key=args.allow_card_key))
     finally:
         store.close()
     return 0

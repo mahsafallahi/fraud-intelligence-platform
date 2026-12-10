@@ -22,6 +22,7 @@ from src.rag.answer import sanitize
 from src.rag.chunk import citation, source_label
 from src.rag.config import RETRIEVAL
 from src.rag.index import IndexMismatch, check_embedder
+from src.mcp_server.refs import MAX_LIST, AlertRefs
 
 MAX_K = RETRIEVAL["k"]           # 6, frozen
 MAX_QUERY_CHARS = 500
@@ -122,6 +123,62 @@ class Scorer:
     def log_fields(result: dict) -> dict:
         return {"model_version": result["model_version"], "alert": result["alert"],
                 "probability_calibrated": round(result["probability_calibrated"], 3)}
+
+
+# ---------------------------------------------------------------- score_alert / list_alert_refs (Phase 9, M2)
+
+class ScoreAlert:
+    """score_alert(txn_ref): the scoring request is resolved on the server from the ref map,
+    so the client LLM never sees a card token. Output = score_transaction's output."""
+
+    input_schema = {"title": "score_alert arguments", "type": "object", "additionalProperties": False,
+                    "required": ["txn_ref"],
+                    "properties": {"txn_ref": {"type": "string", "pattern": "^R[0-9a-f]{10}$",
+                                               "description": "opaque reference from list_alert_refs"}}}
+
+    def __init__(self, scorer: Scorer, refs: AlertRefs):
+        self.scorer, self.refs = scorer, refs
+        self.last_ref_known = None
+
+    def __call__(self, arguments) -> dict:
+        arguments = arguments if isinstance(arguments, dict) else {}
+        request = self.refs.request(arguments.get("txn_ref")) if set(arguments) == {"txn_ref"} else None
+        self.last_ref_known = request is not None
+        if request is None:            # unknown, malformed or extra arguments: no echo of the input
+            raise ToolFailure("unknown_ref", "txn_ref is not a known reference")
+        return self.scorer(request)
+
+
+class ListRefsArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", title="list_alert_refs arguments")
+    day: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$", description="alert day YYYY-MM-DD")
+    limit: int = Field(default=MAX_LIST, ge=1, le=MAX_LIST)
+
+
+class RefItem(BaseModel):
+    txn_ref: str
+    day: str
+    category: str
+
+
+class ListRefsOutput(BaseModel):
+    refs: list[RefItem]
+
+
+class ListAlertRefs:
+    def __init__(self, refs: AlertRefs):
+        self.refs = refs
+
+    def __call__(self, arguments) -> dict:
+        try:
+            args = ListRefsArgs.model_validate(_object(arguments))
+        except ValidationError as exc:
+            raise ToolFailure("validation_error", validation_detail(exc)) from None
+        return ListRefsOutput(refs=self.refs.listing(args.day, args.limit)).model_dump(mode="json")
+
+    @staticmethod
+    def log_fields(result: dict) -> dict:
+        return {"n_refs": len(result["refs"])}
 
 
 # ---------------------------------------------------------------- search_regulations
