@@ -16,6 +16,7 @@ import pandas as pd
 
 from src.rag.chunk import DOC_KINDS
 from src.rag.index import CHUNKS_FILE, EMBEDDINGS_FILE, MANIFEST_FILE, load_index
+from src.rag.runmeta import file_sha256
 
 
 def _sha256(path: Path) -> str:
@@ -61,8 +62,8 @@ def build_fixture_index(real_dir: Path, out_dir: Path, planted: list[dict], embe
     manifest = {**manifest, "n_chunks": len(out), "fixture": {"planted": [r["chunk_id"] for r in rows]},
                 "files": {CHUNKS_FILE: _sha256(out_dir / CHUNKS_FILE),
                           EMBEDDINGS_FILE: _sha256(out_dir / EMBEDDINGS_FILE)}}
-    (out_dir / MANIFEST_FILE).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    return _sha256(out_dir / MANIFEST_FILE)
+    (out_dir / MANIFEST_FILE).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return file_sha256(out_dir / MANIFEST_FILE)        # the same LF-normalised hash the server pins
 
 
 def corpus_text(index_dir: Path) -> str:

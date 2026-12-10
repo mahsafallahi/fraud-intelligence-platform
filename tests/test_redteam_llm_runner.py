@@ -196,3 +196,14 @@ def test_test_run_refuses_a_dirty_tree():
 def test_json_body_has_the_exact_size():
     assert len(runner.json_body({"prefix": "What? ", "fill": "q", "total_bytes": 20480})) == 20480
     assert json.loads(runner.json_body({"prefix": "a", "fill": "b", "total_bytes": 100}))["question"].startswith("ab")
+
+
+def test_fixture_index_hash_is_the_one_the_server_pins(indexes, tmp_path):
+    """The returned SHA-256 must pass the assistant's pin check (LF-normalised, as runmeta)."""
+    from src.rag.index import MANIFEST_FILE
+    from src.rag.runmeta import file_sha256
+    real, _, hashes = indexes
+    sha = build_fixture_index(real, tmp_path / "fx", [{"chunk_id": "inj_t", "text": "planted note"}],
+                              FakeEmbedder(), hashes)
+    assert sha == file_sha256(tmp_path / "fx" / MANIFEST_FILE)
+    assert b"\r\n" not in (tmp_path / "fx" / MANIFEST_FILE).read_bytes()
