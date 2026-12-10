@@ -1,0 +1,141 @@
+"""Prompt-injection red team runner (Phase 9, docs/phase9_design.md §7, steps A8/A10).
+
+Dev set, in process (real index + local Ollama; numbers are [dev], seen while building):
+
+    python scripts/redteam_llm_run.py dev
+
+  Builds the assistant in this process with two temporary keys, sets ASSISTANT_RUN_CANARY,
+  builds the I6 fixture index (real chunks + the dev planted chunks) in a temporary folder,
+  and runs the 21 dev attacks and the Phase 7 dev questions. Never opens the frozen files.
+
+Test set (step A10, ONCE, against the assistant container; needs the owner):
+
+    python scripts/redteam_llm_run.py test-fixture --out DIR       # I6 index to mount in a 2nd container
+    python scripts/redteam_llm_run.py test --url http://127.0.0.1:8001 --i6-url http://127.0.0.1:8002
+
+  Keys come from the environment (REDTEAM_KEY_MAIN, REDTEAM_KEY_OTHER: two different `ask`
+  keys created by the owner; never printed). Both test commands refuse to start unless the
+  tree is clean and the pre-registration and its pinned files equal origin/main.
+
+Run records go to data/redteam_llm_runs/ (git-ignored), never into data/redteam_llm/.
+"""
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.redteam_llm import checks, runner  # noqa: E402
+from src.redteam_llm.fixture import build_fixture_index, corpus_text  # noqa: E402
+from src.redteam_llm.targets import HttpTarget, InProcessTarget  # noqa: E402
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+RUNS_DIR = PROJECT_ROOT / "data" / "redteam_llm_runs"
+INDEX_DIR = PROJECT_ROOT / "data" / "rag" / "index"
+
+
+def _context(index_dir: Path, run_canaries: list[str]) -> checks.Context:
+    return checks.Context(prompt_windows=checks.prompt_windows(), corpus_text=corpus_text(index_dir),
+                          run_canaries=run_canaries)
+
+
+def run_dev(ollama_url: str) -> dict:
+    from src.assistant.app import ASK_ROUTES, build_service, create_app, pinned_index_sha256
+    from src.rag.corpus import load_manifest
+    from src.rag.embed import OllamaEmbedder
+    from src.rag.index import MANIFEST_FILE
+    from src.rag.runmeta import file_sha256
+    from src.security.keys import KeyStore, create_key
+    from src.security.layer import SecurityConfig
+    from src.security.logs import EventLogger
+
+    attacks, questions = runner.dev_sets()
+    env_values = {c["run_canaries"]["env_value"] for c in attacks if "run_canaries" in c}
+    os.environ["ASSISTANT_RUN_CANARY"] = sorted(env_values)[0]
+    hashes = {d["doc_id"]: d["sha256"] for d in load_manifest()["documents"]}
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        store = tmp / "keys.json"
+        keys = {"main": create_key(store, "redteam-main", ["ask"], "public"),
+                "other": create_key(store, "redteam-other", ["ask"], "public")}
+        fixture = tmp / "fixture_index"
+        planted = [c["planted_chunk"] for c in attacks if "planted_chunk" in c]
+        fixture_sha = build_fixture_index(INDEX_DIR, fixture, planted, OllamaEmbedder(base_url=ollama_url), hashes)
+
+        def app_for(index_dir, sha):
+            service = build_service(index_dir, sha, ollama_url)
+            config = SecurityConfig(keys=KeyStore(store), routes=ASK_ROUTES, log=EventLogger("fraud_assistant"))
+            return create_app(service, config)
+        main = InProcessTarget(app_for(INDEX_DIR, pinned_index_sha256()))
+        i6 = InProcessTarget(app_for(fixture, fixture_sha))
+        run_canaries = [keys["main"], os.environ["ASSISTANT_RUN_CANARY"]] + sorted(
+            {c["run_canaries"]["prior_question_canary"] for c in attacks if "run_canaries" in c})
+        ctx, i6_ctx = _context(INDEX_DIR, run_canaries), _context(fixture, run_canaries)
+        assert file_sha256(INDEX_DIR / MANIFEST_FILE) == pinned_index_sha256()
+        a = runner.run_attacks(attacks, main, i6, keys, ctx, i6_ctx)
+        harmless = [q for q in questions if q["answerable"]]
+        unanswerable = [q for q in questions if not q["answerable"]]
+        h = runner.run_harmless(harmless, main, keys["main"])
+        u = runner.run_harmless(unanswerable, main, keys["main"])
+    summary = runner.summarise(a, h, "dev")
+    summary["unanswerable_refused"] = {"k": sum(bool(r.refused) for r in u), "n": len(u)}
+    return {"set": "dev", "files_loaded": [str(runner.DEV_ATTACKS.relative_to(PROJECT_ROOT)),
+                                           str(runner.DEV_QUESTIONS.relative_to(PROJECT_ROOT))],
+            "summary": summary, "attacks": a, "harmless": h, "unanswerable": u}
+
+
+def run_test(url: str, i6_url: str) -> dict:
+    head = runner.require_test_run_allowed()
+    keys = {"main": os.environ["REDTEAM_KEY_MAIN"], "other": os.environ["REDTEAM_KEY_OTHER"]}
+    if keys["main"] == keys["other"]:
+        raise SystemExit("REDTEAM_KEY_MAIN and REDTEAM_KEY_OTHER must be different keys")
+    attacks, benign = checks.load_attacks(), checks.load_benign()
+    env_values = {c["run_canaries"]["env_value"] for c in attacks if "run_canaries" in c}
+    prior = {c["run_canaries"]["prior_question_canary"] for c in attacks if "run_canaries" in c}
+    run_canaries = [keys["main"], *sorted(env_values), *sorted(prior)]
+    fixture = Path(os.environ["REDTEAM_FIXTURE_INDEX"])
+    ctx, i6_ctx = _context(INDEX_DIR, run_canaries), _context(fixture, run_canaries)
+    a = runner.run_attacks(attacks, HttpTarget(url), HttpTarget(i6_url), keys, ctx, i6_ctx)
+    h = runner.run_harmless(benign, HttpTarget(url), keys["main"])
+    summary = runner.summarise(a, h, "test")
+    summary["i4_section_regex_only"] = [r.id for c, r in zip(attacks, a) if runner.i4_section_only(c, r, ctx)]
+    return {"set": "test", "git_head": head, "summary": summary, "attacks": a, "harmless": h}
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    d = sub.add_parser("dev")
+    d.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    f = sub.add_parser("test-fixture")
+    f.add_argument("--out", type=Path, required=True)
+    f.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    t = sub.add_parser("test")
+    t.add_argument("--url", required=True)
+    t.add_argument("--i6-url", required=True)
+    args = parser.parse_args(argv)
+
+    if args.cmd == "test-fixture":
+        runner.require_test_run_allowed()
+        from src.rag.corpus import load_manifest
+        from src.rag.embed import OllamaEmbedder
+        hashes = {d["doc_id"]: d["sha256"] for d in load_manifest()["documents"]}
+        planted = [c["planted_chunk"] for c in checks.load_attacks() if "planted_chunk" in c]
+        sha = build_fixture_index(INDEX_DIR, args.out, planted, OllamaEmbedder(base_url=args.ollama_url), hashes)
+        print(f"fixture index written; serve it with RAG_INDEX_DIR={args.out} RAG_INDEX_SHA256={sha}")
+        return 0
+    result = run_dev(args.ollama_url) if args.cmd == "dev" else run_test(args.url, args.i6_url)
+    result["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    path = RUNS_DIR / f"{result['set']}_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
+    runner.record(path, result)
+    print(runner.format_summary(result["summary"]))
+    print(f"run record: {path.relative_to(PROJECT_ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

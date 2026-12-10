@@ -61,3 +61,5 @@ powerbi/**/*.abf
 data/security/
 # Phase 9: MCP txn_ref map (resolves to card tokens): never committed
 data/mcp/
+# Phase 9: prompt-injection run records (answers, timings): local only
+data/redteam_llm_runs/
