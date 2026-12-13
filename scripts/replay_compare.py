@@ -69,6 +69,29 @@ def _drop_metrics(df, keys):
     return df
 
 
+def threshold_margins(folder) -> dict:
+    """Per bundle that scored rows in this store: its threshold and the smallest distance of any
+    of its probability_raw values to it (rows of every role scored by that bundle)."""
+    folder = Path(folder)
+    con = open_read_only(folder / "replay.duckdb")
+    try:
+        df = con.execute("select bundle_id, probability_raw from scores where status <> 'unscored'").df()
+    finally:
+        con.close()
+    out = {}
+    for bid, g in df.groupby("bundle_id"):
+        path = next((p for p in (PROJECT_ROOT / "models" / "F", folder / "bundles" / bid)
+                     if (p / "manifest.json").exists()
+                     and json.loads((p / "manifest.json").read_text(encoding="utf-8"))["bundle_id"] == bid), None)
+        if path is None:
+            out[bid[:12]] = {"threshold": None}
+            continue
+        thr = json.loads((path / "threshold.json").read_text(encoding="utf-8"))["value"]
+        d = (g["probability_raw"].astype(float) - thr).abs()
+        out[bid[:12]] = {"threshold": thr, "rows": int(len(g)), "min_distance": float(d.min())}
+    return out
+
+
 def compare_full(a, b, days=None, expected_alerts=None, ignore_metrics=()) -> tuple[dict, int]:
     ca, cb = open_read_only(Path(a) / "replay.duckdb"), open_read_only(Path(b) / "replay.duckdb")
     try:
@@ -147,6 +170,12 @@ def compare_full(a, b, days=None, expected_alerts=None, ignore_metrics=()) -> tu
         out[f"{t}_rows"] = [len(xa), len(xb)]
         if not eq:
             other.append(f"{t} differs")
+    mx = max(v["max_abs_diff"] for v in probs.values())
+    out["threshold_margins"] = {"a": threshold_margins(a), "b": threshold_margins(b)}
+    for side in ("a", "b"):
+        for v in out["threshold_margins"][side].values():
+            if v.get("min_distance") is not None:
+                v["distance_over_max_prob_diff"] = (v["min_distance"] / mx) if mx > 0 else None
     out["s7_failures"], out["other_differences"] = s7, other
     return out, (1 if s7 else 4 if other else 0)
 

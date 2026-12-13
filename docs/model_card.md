@@ -108,6 +108,10 @@ people, a real bank or a real fraud rate.
 - Champion/challenger with a 14-day label delay: both retrained challengers promoted by the
   pre-registered rule (956 champion alerts in all); with a 30-day delay neither was promoted.
   *Source:* `docs/phase8_results.md` §3.
+- Replayed again through Airflow, one simulated day per task in a Python 3.12 image: F alone
+  969 alerts and the primary run's 956 champion alerts, identical alert sets and the same two
+  promotions; probabilities differ only at float level (platform builds), never across a
+  threshold. *Source:* `docs/phase9_results.md`.
 - A deliberately weakened challenger was not promoted; the runbook drills (drift alarm,
   service down, worse model, rollback) all passed. *Source:* `docs/phase8_results.md` §4, §6.
 

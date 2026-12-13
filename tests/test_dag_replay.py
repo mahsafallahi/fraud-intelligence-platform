@@ -171,3 +171,18 @@ def test_replay_venv_is_separate_and_hash_pinned():
 def test_compose_mounts_the_bundle_read_only():
     compose = (PROJECT_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     assert "- ./models:/opt/airflow/project/models:ro" in compose
+
+
+def test_b4_override_raises_only_the_scheduler_limit():
+    """Owner's decision 2026-12-13: 4096 MiB for the scheduler, for the B4 run only; the base file
+    keeps 2560m, and the stack's limits stay below 8 GB."""
+    import re
+    over = (PROJECT_ROOT / "docker-compose.replay.yml").read_text(encoding="utf-8")
+    code = [line for line in over.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    assert code == ["services:", "  airflow-scheduler:", "    mem_limit: 4096m"]
+    base = (PROJECT_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "mem_limit: 2560m" in base
+    limits = {"postgres": 512, "airflow-apiserver": 1536, "airflow-scheduler": 4096, "airflow-dag-processor": 1024}
+    assert sorted(re.findall(r"mem_limit: (\d+)([mg])", base)) == sorted(
+        [("512", "m"), ("1", "g"), ("1536", "m"), ("2560", "m"), ("1", "g"), ("1", "g"), ("1", "g")])
+    assert sum(limits.values()) < 8 * 1024

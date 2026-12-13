@@ -195,3 +195,107 @@ test set written after the change (the one-run rule).
   client idle timeout shorter than the server's), so no case goes unmeasured.
 - **Method:** a larger test set per class, written by a different author (a person or another
   model family), and several runs or seeds to estimate run-to-run variation.
+
+---
+
+# Round B: the Phase 8 replay through Airflow (steps B1–B4)
+
+Design: `docs/phase9_design.md` §9, with the owner's note of 2026-12-13 (gate, S14 rule, memory).
+Run of 2026-12-13, 20:43–21:44 UTC, DAG `replay_daily` (92 daily runs, catch-up), image
+`fraud-airflow:3.3.2` with `/opt/replay-venv` (Python 3.12.14), compared with the Phase 8 plain
+runs (`.venv`, Python 3.14.6, Windows). Source of every number: the replay stores
+`data/replay/airflow-primary/`, `data/replay/airflow-primary-champion/`,
+`data/replay/primary-batch/`, `data/replay/primary-batch-champion/` (git-ignored) and the output
+of `scripts/replay_compare.py --full`.
+
+## Verdict: gate met
+
+| Gate (owner's rule) | Plain run | Airflow run | Verdict |
+|---|---|---|---|
+| F alone: exactly 969 alerts, alert set equal row by row | 969 | **969**, identical set | met |
+| Primary run: champion alert set equal | 956 | **956**, identical set | met |
+| Promotion decision on 2020-11-15 (C1 vs F) | promoted | **promoted** | met |
+| Promotion decision on 2020-12-15 (C2 vs C1) | promoted | **promoted** | met |
+
+Also identical: every row's `alert` and `status` in all three roles (champion 956 alerts,
+challenger C1 in shadow 329, challenger C2 in shadow 336), the promotion rule's values
+(recall and dollar-recall differences, intervals, alerts per day, gender gap growth), the
+parity gate (0 mismatches on 3,000 rows each time), the registry's roles and dates, and the
+alarms (primary 40 alarm rows on 25 days; F alone 48 on 31 days). The rows are the same
+281,521 (F alone) and 455,168 (primary: 281,521 champion, 69,330 C1, 104,317 C2).
+
+## Differences between the platforms (S14, accepted under the owner's rule)
+
+| Column | F alone: max abs difference (rows differing) | Primary: max abs difference (rows differing) |
+|---|---|---|
+| `raw_score` | 0 (0) | 1.51e-10 (351,515) |
+| `probability_raw` | 1.11e-16 (1,223) | 1.14e-11 (351,645) |
+| `probability_calibrated` | 1.11e-16 (1,194) | 1.04e-11 (349,214) |
+
+- **F's scores** differ only in the last bit of the probability (the log-odds are identical).
+- **The retrained challengers are different bundles**: C1 `5fc8b803…` in Airflow vs `48b074bc…`
+  in the plain run, C2 `888cd793…` vs `d769afa6…`. Both machines have 16 CPUs, so the cause is
+  the Linux build of LightGBM, not the thread count. Their thresholds (the 329th highest score on
+  W) differ by 2.2e-15 (C1: 0.2987472288300236 vs 0.2987472288300214) and 1.69e-12 (C2:
+  0.352130635478436 vs 0.35213063548012635). All rows after 11-15 are scored by these bundles,
+  hence the many differing rows and the differing `bundle_id` and `reasons` columns (the
+  reasons hold the SHAP values).
+- **Monitoring** values differ at float level only: max 3.06e-11 (primary: calibration O/E and
+  its interval on 30 days, PSI on a few days) and 6.94e-18 (F alone); every alarm is identical.
+
+**Distance to the thresholds** (smallest |`probability_raw` − threshold| over the rows a bundle
+scored, and its ratio to the largest difference of that comparison in any of the three
+columns, the log-odds `raw_score` included, so the ratio is conservative):
+
+| Bundle | Threshold | Smallest distance | Ratio to the max difference |
+|---|---|---|---|
+| F, F alone run | 0.2940968658100669 | 3.73e-05 | 3.4e11 (vs 1.11e-16) |
+| F, primary run | 0.2940968658100669 | 3.73e-05 | 2.5e05 (vs 1.51e-10) |
+| C1 (plain / Airflow) | 0.2987472288300214 / 0.2987472288300236 | 5.42e-04 / 5.42e-04 | 3.6e06 |
+| C2 (plain / Airflow) | 0.35213063548012635 / 0.352130635478436 | 4.56e-03 / 4.56e-03 | 3.0e07 |
+
+No score lies within five orders of magnitude of the largest difference from its threshold, so
+the platform differences cannot move an alert; the identical alert sets confirm it.
+
+## Airflow and the image
+
+| Check | Result |
+|---|---|
+| S13: `airflow dags list-import-errors` | no errors |
+| S13: `airflow dags list` | exactly `bronze_reference_data`, `bronze_transactions_daily`, `gold_dbt`, `replay_daily` |
+| S13: `pip freeze --all` before vs after the rebuild | Airflow 137 lines identical; `/opt/dbt-venv` 56 lines identical |
+| Existing DAG files | SHA-256 equal to `f453152` (test) |
+| Runs | 92 / 92 successful, every task on its first try; 61 min wall time (run_day 2,078 s in total, max 494 s on a retraining day; run_day_champion 1,118 s) |
+| S11 | the 8 non-project containers unchanged before and after every Docker step |
+
+## Memory (S8)
+
+The owner raised the scheduler's limit to 4096 MiB for this run only
+(`docker-compose.replay.yml`; limits 7,168 MiB in total, below 8 GB). Peak per container
+(cgroup `memory.peak`), no OOM event in any:
+
+| Container | Peak | Limit |
+|---|---|---|
+| airflow-scheduler (runs the replay subprocess) | 3,422 MiB | 4,096 MiB |
+| airflow-dag-processor | 347 MiB | 1,024 MiB |
+| airflow-apiserver | 309 MiB | 1,536 MiB |
+| postgres | 262 MiB | 512 MiB |
+| **Sum of peaks** | **4,340 MiB** | 7,168 MiB |
+
+With the design's 2,560 MiB the scheduler would have been killed: one `run-day` process alone
+peaks at 2,355–2,487 MiB in Linux (1,626–1,826 MiB on Windows).
+
+## Deviations from the design
+
+- **State between days**: the CLI saves and restores the challengers, the current champion and
+  their PSI references (`cli_state.json`); the engine keeps them in memory and refuses to resume
+  after a scheduled job.
+- **F alone as a second task**: the primary run has 956 champion alerts after the promotions;
+  969 is F alone, so the DAG runs both.
+- **Airflow's layer installs a frozen copy of `requirements.txt`** as of the image build
+  (`docker/airflow/requirements-airflow.txt`), and `libgomp1` was added for LightGBM.
+- **In-image check before B4** on 10-01..10-16 (primary) and 10-01..10-03 (F alone), not the
+  three S3 days: the CLI runs days in order only. Added, not in the design: a local per-day run
+  of all 92 days in `.venv`, identical to the plain runs (probabilities max difference 0).
+- **The older F-alone plain store** lacks the monitoring key `psi_bundle` (written before
+  `a5f9a5b`); it is left out of that comparison only.

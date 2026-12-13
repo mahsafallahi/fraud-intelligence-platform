@@ -523,6 +523,24 @@ allow-list; a second test checks that the three existing DAG files
 in-image comparison and the 969 acceptance comparison (`scripts/replay_compare.py` extended to
 compare two stores; it prints the per-column maximum absolute probability difference).
 
+**Note (owner's decision, 2026-12-13, after the in-image check of step B3 and before B4).**
+The in-image check showed platform-level differences: model F's probabilities differ by at
+most 2.17e-19 between Python 3.12 (Linux image) and 3.14 (Windows `.venv`), and a challenger
+retrained inside the image is a different bundle (scores differ up to 4.60e-12), because the
+Linux LightGBM build is not bit-identical to the Windows one. These differences are accepted
+under this rule, which replaces "the probabilities must be identical" as the S14 condition:
+- **Gate (S7 unchanged in spirit):** the alert sets are identical: exactly 969 alerts for F
+  alone, equal row by row to `data/replay/primary-batch-champion/`; the primary run's champion
+  alert set equal to the plain run's (`data/replay/primary-batch/`); and identical promotion
+  decisions on every decision date. If any alert or decision differs: stop and report.
+- **Reported, not gated:** the maximum absolute difference per column (`raw_score`,
+  `probability_raw`, `probability_calibrated`); the smallest distance of any score to the frozen
+  threshold 0.2940968658100669 and to each challenger threshold; and the ratio of that distance
+  to the maximum difference.
+- **Memory (S8):** for this run only, the scheduler's `mem_limit` is raised to 4096 MiB with the
+  override file `docker-compose.replay.yml` (`docker-compose.yml` keeps 2,560 MiB); the stack's
+  limits must stay below 8 GB in total, and the measured peak per container is reported.
+
 ---
 
 ## 10. Model card and datasheet (outlines; every number from a source document)

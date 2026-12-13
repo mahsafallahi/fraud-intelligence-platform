@@ -1,0 +1,9 @@
+# Phase 9 B4 only (owner's decision 2026-12-13, docs/phase9_design.md §9 note): the replay DAG
+# runs inside the scheduler (LocalExecutor) and its process peaks at ~2.5 GB in Linux, so the
+# scheduler's limit is raised from 2560m to 4096m for this run. Nothing else changes.
+#   docker compose -f docker-compose.yml -f docker-compose.replay.yml up -d
+# Limits while running: postgres 512m + api-server 1536m + scheduler 4096m + dag-processor 1g
+# = 7,168 MiB (< 8 GB); airflow-init exits before the others start.
+services:
+  airflow-scheduler:
+    mem_limit: 4096m
