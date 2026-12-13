@@ -29,37 +29,71 @@ build, so rebuild and commit `site/` after changing a results document or the ge
 GitHub Pages can publish a branch only from the repository root or from `docs/`, so `site/`
 is published with a small workflow:
 
-1. Add `.github/workflows/pages.yml` with the content below and push it. It runs only when
-   started by hand (no automatic runs).
+1. The workflow `.github/workflows/pages.yml` is in the repository (Phase 9, step C4). It runs
+   only when started by hand (no automatic runs), its actions are pinned by commit SHA, and a
+   guard step refuses any file in `site/` that is not `.html`, `.css`, `.woff2`, `.ttf`, `.md`,
+   `.txt` or `.nojekyll`.
 2. On GitHub: Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 3. Actions → "Publish site" → Run workflow (branch `main`). The address appears in
    Settings → Pages (`https://<user>.github.io/fraud-intelligence-platform/`).
 
+The workflow, exactly as committed (`tests/test_workflows.py` checks that this copy is equal):
+
 ```yaml
+# Publish the static showcase site (site/) with GitHub Pages (Phase 9, step C4; docs/phase9_design.md §13).
+# - Runs only when started by hand (workflow_dispatch); nothing publishes automatically.
+# - Least privilege: the workflow reads the repository; only the deploy job may write Pages and
+#   request the OIDC token that deploy-pages needs.
+# - Every action is pinned to a full commit SHA (the tag is in the comment), verified against
+#   the tags with `git ls-remote` on 2026-12-13.
+# - Publishes exactly site/ and nothing from data/, docs/ or models/; a guard step refuses any
+#   file type the site does not use. Freshness of site/ is enforced by tests/test_site.py in CI.
+# - Enabling Pages (Settings -> Pages -> Source: GitHub Actions) and running this workflow are
+#   the owner's steps (docs/site.md).
 name: Publish site
+
 on:
   workflow_dispatch:
+
 permissions:
   contents: read
-  pages: write
-  id-token: write
+
 concurrency:
   group: pages
   cancel-in-progress: false
+
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Guard (only the site's own file types)
+        run: |
+          test -f site/index.html
+          bad=$(find site -type f ! \( -name '*.html' -o -name '*.css' -o -name '*.woff2' -o -name '*.ttf' \
+                -o -name '*.md' -o -name '*.txt' -o -name '.nojekyll' \) -print)
+          if [ -n "$bad" ]; then echo "unexpected files in site/:"; echo "$bad"; exit 1; fi
+
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
+          include-hidden-files: true   # v5 drops hidden files by default; site/.nojekyll is the only one
+
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 ```
 
 To take the site down: Settings → Pages → Unpublish (or delete the workflow and disable Pages).
