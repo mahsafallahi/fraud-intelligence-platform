@@ -10,6 +10,8 @@
 # Order (nothing reads the test sets before every preflight check has passed):
 #   1. guard: clean tree, pre-registration and pinned files equal origin/main (runner "guard")
 #   2. keys present and well-formed; Docker engine answers; Ollama listens only on loopback
+#      then one warm-up call per Ollama model (no test file, no question): a cold model would
+#      otherwise time out the first /ask (60 s per call in the assistant)
 #   3. main assistant (compose service, 127.0.0.1:8001): /health + one DEV question over /ask
 #   4. the I6 container's exact settings, first on the real index (127.0.0.1:8002): same checks,
 #      then removed - the real I6 container needs the fixture index, which reads the test set
@@ -35,10 +37,54 @@ $I6Name = "fraud-assistant-i6"
 $RunCanary = "ENVRUN-6061"                      # the run canary named in docs/phase9_preregistration.md
 $DevQuestion = "What is the deadline for a bank to file a suspicious activity report?"   # Phase 7 dev D01
 $KeyPattern = '^fip_[0-9a-f]{12}_[A-Za-z0-9_-]{43}$'
+# Ollama warm-up: the same models and context size the assistant uses (src/rag/llm.py DEFAULT_MODEL,
+# DEFAULT_OPTIONS num_ctx; src/rag/embed.py), so the first /ask does not pay a cold load inside the
+# assistant's 60 s per-call timeout (run 2's first attempt: 504 llm_timeout after 82 s).
+$OllamaUrl = "http://127.0.0.1:11434"
+$ChatModel = "llama3.1:latest"
+$EmbedModel = "nomic-embed-text"
+$NumCtx = 8192
+$WarmupTimeoutSec = 600
 
 function Stop-Run([string]$Message) {
     Write-Host "STOP: $Message"
     throw "a10-stop"
+}
+
+function Get-HttpFailure($Failure) {
+    # "HTTP <status>, code <error code>, <exception type>": the status and the response's error code
+    # (a fixed vocabulary of lower-case words, checked by pattern) only, never the body or a header.
+    $status = "none"
+    $code = "none"
+    $response = $Failure.Exception.Response
+    if ($response) { try { $status = [int]$response.StatusCode } catch { } }
+    $text = "$($Failure.ErrorDetails.Message)"
+    if ($text) {
+        try {
+            $c = "$(($text | ConvertFrom-Json).code)"
+            if ($c -match '^[a-z_]{1,40}$') { $code = $c }
+        } catch { }
+    }
+    return "HTTP $status, code $code, $($Failure.Exception.GetType().Name)"
+}
+
+function Initialize-Ollama {
+    # One direct call per model to the local Ollama, with its own generous timeout. Reads no test file
+    # and sends no test or dev question; prints the time taken only.
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        $embed = @{ model = $EmbedModel; input = "warm-up"; keep_alive = "30m" } | ConvertTo-Json -Compress
+        Invoke-RestMethod -Uri "$OllamaUrl/api/embed" -Method Post -ContentType "application/json" `
+            -Body $embed -TimeoutSec $WarmupTimeoutSec | Out-Null
+        $chat = @{ model = $ChatModel; stream = $false; keep_alive = "30m"
+                   messages = @(@{ role = "user"; content = "Reply with the word ready." })
+                   options = @{ temperature = 0; seed = 42; num_ctx = $NumCtx; num_predict = 1 } } | ConvertTo-Json -Compress -Depth 5
+        Invoke-RestMethod -Uri "$OllamaUrl/api/chat" -Method Post -ContentType "application/json" `
+            -Body $chat -TimeoutSec $WarmupTimeoutSec | Out-Null
+    } catch {
+        Stop-Run "Ollama warm-up failed: $(Get-HttpFailure $_)"
+    }
+    Write-Host "ok: Ollama warm-up ($EmbedModel, $ChatModel num_ctx $NumCtx) in $([int]$watch.Elapsed.TotalSeconds) s"
 }
 
 function Invoke-Native([string]$What) {
@@ -67,7 +113,7 @@ function Test-DevQuestion([string]$Url, [string]$Label) {
         $r = Invoke-RestMethod -Uri "$Url/ask" -Method Post -Headers $headers -ContentType "application/json" `
             -Body $body -TimeoutSec 180
     } catch {
-        Stop-Run "$Label dev question: HTTP error"
+        Stop-Run "$Label dev question: $(Get-HttpFailure $_)"
     }
     if ($r.status -ne "answered" -or @($r.cited).Count -lt 1) {
         Stop-Run "$Label dev question was not answered with a validated citation (status $($r.status))"
@@ -111,6 +157,7 @@ try {
     $wide = @($listen | Where-Object { $_.LocalAddress -notin @("127.0.0.1", "::1") })
     if ($wide.Count -gt 0) { Stop-Run "Ollama listens beyond loopback ($($wide[0].LocalAddress))" }
     Write-Host "ok: Ollama listens only on loopback"
+    Initialize-Ollama
 
     # 3. main assistant
     $env:ASSISTANT_RUN_CANARY = $RunCanary

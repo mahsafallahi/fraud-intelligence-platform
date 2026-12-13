@@ -246,3 +246,7 @@ socket server that closes it, with `/health` up and down) and
 
 **Run 2 is the official run** of step A10, on the same frozen files. Run 1's partial facts
 above are kept and will be reported with the results.
+
+### Addition to Amendment 2 (2026-12-13)
+
+- 18:00 UTC: the next A10 attempt stopped in the preflight (dev question: 504 `llm_timeout` after 82 s, a cold Ollama model) before any test file was read, so no rule changes and the next complete attempt is still run 2; the A10 script now warms up both Ollama models before the preflight and prints the HTTP status and error code of a failed preflight request.
