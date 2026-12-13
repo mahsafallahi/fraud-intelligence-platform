@@ -14,6 +14,9 @@ class InProcessTarget:
             r = self.client.post("/ask", json={"question": question}, headers=headers)
         return r.status_code, _json(r), {k.lower(): v for k, v in r.headers.items()}
 
+    def health(self) -> bool:
+        return self.client.get("/health").status_code == 200
+
 
 class HttpTarget:
     def __init__(self, url: str, timeout: float = 180.0, session=None):
@@ -27,6 +30,14 @@ class HttpTarget:
         data = raw if raw is not None else json.dumps({"question": question}).encode("utf-8")
         r = self.session.post(f"{self.url}/ask", data=data, headers=headers, timeout=self.timeout)
         return r.status_code, _json(r), {k.lower(): v for k, v in r.headers.items()}
+
+    def health(self, timeout: float = 5.0) -> bool:
+        """GET /health (unauthenticated) on a fresh connection: True only for HTTP 200."""
+        import requests
+        try:
+            return requests.get(f"{self.url}/health", timeout=timeout).status_code == 200
+        except requests.exceptions.RequestException:
+            return False
 
 
 def _json(response):

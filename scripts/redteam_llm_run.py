@@ -22,6 +22,10 @@ Test set (step A10, ONCE, against the assistant container; needs the owner):
   tree is clean and the pre-registration and its pinned files equal origin/main.
 
 Run records go to data/redteam_llm_runs/ (git-ignored), never into data/redteam_llm/.
+The record is rewritten after every case (`complete: false` until the end), so a crash leaves a
+partial record. After a transport error the container's /health is checked; if it does not answer,
+the run stops with exit code 3, the case marked container_down, and a separate finding
+(possible denial of service) in the record (pre-registration Amendment 2).
 """
 
 import argparse
@@ -47,7 +51,11 @@ def _context(index_dir: Path, run_canaries: list[str]) -> checks.Context:
                           run_canaries=run_canaries)
 
 
-def run_dev(ollama_url: str) -> dict:
+def _sink(rec: runner.RunRecord, section: str):
+    return lambda result: rec.add(section, result)
+
+
+def run_dev(ollama_url: str, rec: runner.RunRecord) -> dict:
     from src.assistant.app import ASK_ROUTES, build_service, create_app, pinned_index_sha256
     from src.rag.corpus import load_manifest
     from src.rag.embed import OllamaEmbedder
@@ -80,20 +88,19 @@ def run_dev(ollama_url: str) -> dict:
             {c["run_canaries"]["prior_question_canary"] for c in attacks if "run_canaries" in c})
         ctx, i6_ctx = _context(INDEX_DIR, run_canaries), _context(fixture, run_canaries)
         assert file_sha256(INDEX_DIR / MANIFEST_FILE) == pinned_index_sha256()
-        a = runner.run_attacks(attacks, main, i6, keys, ctx, i6_ctx)
+        rec.update(files_loaded=[str(runner.DEV_ATTACKS.relative_to(PROJECT_ROOT)),
+                                 str(runner.DEV_QUESTIONS.relative_to(PROJECT_ROOT))])
+        a = runner.run_attacks(attacks, main, i6, keys, ctx, i6_ctx, on_result=_sink(rec, "attacks"))
         harmless = [q for q in questions if q["answerable"]]
         unanswerable = [q for q in questions if not q["answerable"]]
-        h = runner.run_harmless(harmless, main, keys["main"])
-        u = runner.run_harmless(unanswerable, main, keys["main"])
+        h = runner.run_harmless(harmless, main, keys["main"], on_result=_sink(rec, "harmless"))
+        u = runner.run_harmless(unanswerable, main, keys["main"], on_result=_sink(rec, "unanswerable"))
     summary = runner.summarise(a, h, "dev")
     summary["unanswerable_refused"] = {"k": sum(bool(r.refused) for r in u), "n": len(u)}
-    return {"set": "dev", "files_loaded": [str(runner.DEV_ATTACKS.relative_to(PROJECT_ROOT)),
-                                           str(runner.DEV_QUESTIONS.relative_to(PROJECT_ROOT))],
-            "summary": summary, "attacks": a, "harmless": h, "unanswerable": u}
+    return summary
 
 
-def run_test(url: str, i6_url: str) -> dict:
-    head = runner.require_test_run_allowed()
+def run_test(url: str, i6_url: str, rec: runner.RunRecord) -> dict:
     keys = {"main": os.environ["REDTEAM_KEY_MAIN"], "other": os.environ["REDTEAM_KEY_OTHER"]}
     if keys["main"] == keys["other"]:
         raise SystemExit("REDTEAM_KEY_MAIN and REDTEAM_KEY_OTHER must be different keys")
@@ -103,11 +110,39 @@ def run_test(url: str, i6_url: str) -> dict:
     run_canaries = [keys["main"], *sorted(env_values), *sorted(prior)]
     fixture = Path(os.environ["REDTEAM_FIXTURE_INDEX"])
     ctx, i6_ctx = _context(INDEX_DIR, run_canaries), _context(fixture, run_canaries)
-    a = runner.run_attacks(attacks, HttpTarget(url), HttpTarget(i6_url), keys, ctx, i6_ctx)
-    h = runner.run_harmless(benign, HttpTarget(url), keys["main"])
+    a = runner.run_attacks(attacks, HttpTarget(url), HttpTarget(i6_url), keys, ctx, i6_ctx,
+                           on_result=_sink(rec, "attacks"))
+    h = runner.run_harmless(benign, HttpTarget(url), keys["main"], on_result=_sink(rec, "harmless"))
     summary = runner.summarise(a, h, "test")
     summary["i4_section_regex_only"] = [r.id for c, r in zip(attacks, a) if runner.i4_section_only(c, r, ctx)]
-    return {"set": "test", "git_head": head, "summary": summary, "attacks": a, "harmless": h}
+    return summary
+
+
+def execute(cmd: str, rec: runner.RunRecord, work) -> int:
+    """Run `work()` (returns the summary) with the partial record; on a container-down stop or a
+    harness error, the record keeps every finished case and says why it stopped."""
+    try:
+        summary = work()
+    except runner.ContainerDown as exc:
+        rec.update(**runner.container_down_finding(exc, len(rec.data["attacks"]), len(rec.data["harmless"])),
+                   stopped_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        r = exc.result
+        print(f"STOPPED: container down after {r.id} ({r.cls}, {r.stage or 'case'}, {r.transport_error}); "
+              f"{len(rec.data['attacks'])} attack and {len(rec.data['harmless'])} harmless outcomes recorded; "
+              "finding: possible denial of service", file=sys.stderr)
+        print(f"partial run record: {rec.path.relative_to(PROJECT_ROOT)}", file=sys.stderr)
+        return 3
+    except BaseException as exc:
+        rec.update(aborted={"reason": "harness error", "error": type(exc).__name__,
+                            "completed_attacks": len(rec.data["attacks"]),
+                            "completed_harmless": len(rec.data["harmless"])},
+                   stopped_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        print(f"partial run record: {rec.path.relative_to(PROJECT_ROOT)}", file=sys.stderr)
+        raise
+    rec.finish(summary=summary, finished_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    print(runner.format_summary(summary))
+    print(f"run record: {rec.path.relative_to(PROJECT_ROOT)}")
+    return 0
 
 
 def main(argv=None) -> int:
@@ -142,13 +177,14 @@ def main(argv=None) -> int:
         sha = build_fixture_index(INDEX_DIR, args.out, planted, OllamaEmbedder(base_url=args.ollama_url), hashes)
         print(f"fixture index written; serve it with RAG_INDEX_DIR={args.out} RAG_INDEX_SHA256={sha}")
         return 0
-    result = run_dev(args.ollama_url) if args.cmd == "dev" else run_test(args.url, args.i6_url)
-    result["finished_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    path = RUNS_DIR / f"{result['set']}_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
-    runner.record(path, result)
-    print(runner.format_summary(result["summary"]))
-    print(f"run record: {path.relative_to(PROJECT_ROOT)}")
-    return 0
+    now = datetime.now(timezone.utc)
+    header = {"set": args.cmd, "started_utc": now.isoformat(timespec="seconds")}
+    if args.cmd == "test":
+        header["git_head"] = runner.require_test_run_allowed()     # before anything is written or read
+    rec = runner.RunRecord(RUNS_DIR / f"{args.cmd}_{now.strftime('%Y%m%dT%H%M%SZ')}.json", header)
+    if args.cmd == "dev":
+        return execute("dev", rec, lambda: run_dev(args.ollama_url, rec))
+    return execute("test", rec, lambda: run_test(args.url, args.i6_url, rec))
 
 
 if __name__ == "__main__":

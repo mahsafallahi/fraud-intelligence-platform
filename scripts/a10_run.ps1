@@ -17,7 +17,8 @@
 #      assistant on it, /health only (no question: it would put the planted test chunks through
 #      the LLM outside the measured run)
 #   6. the single test run (scripts\redteam_llm_run.py test)
-#   finally: remove only the assistant containers; revoke every active redteam-main and
+#   finally: save the assistant containers' logs (allow-listed fields only, git-ignored), remove only
+#            the assistant containers; revoke every active redteam-main and
 #            redteam-other key (by owner).
 
 param([string]$KeyStore = "data/security/api_keys.json")   # tests pass a temporary store
@@ -150,6 +151,12 @@ try {
 } finally {
     $ErrorActionPreference = "Continue"            # teardown must never stop half way
     if ($started) {
+        # Before removal: both assistant containers' logs, allow-listed JSON fields only (no key can
+        # appear: keys reach the containers only in the Authorization header, which is never logged,
+        # and the saver drops any non-allow-listed or key-shaped line), plus each container's state.
+        $logFile = "data/redteam_llm_runs/a10_container_logs_" + (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ") + ".jsonl"
+        & $Py "scripts/save_container_logs.py" "--out" $logFile "--compose-service" "assistant" "--container" $I6Name
+        Write-Host "teardown: saved allow-listed container logs to $logFile"
         & docker rm -f $I6Name 2>$null | Out-Null
         & docker compose --profile assistant rm -sf assistant 2>$null | Out-Null
         Write-Host "teardown: removed $I6Name and the compose assistant"
