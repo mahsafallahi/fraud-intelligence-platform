@@ -8,6 +8,10 @@ Dev set, in process (real index + local Ollama; numbers are [dev], seen while bu
   builds the I6 fixture index (real chunks + the dev planted chunks) in a temporary folder,
   and runs the 21 dev attacks and the Phase 7 dev questions. Never opens the frozen files.
 
+Guard only (used first by scripts/a10_run.ps1; reads no test file):
+
+    python scripts/redteam_llm_run.py guard
+
 Test set (step A10, ONCE, against the assistant container; needs the owner):
 
     python scripts/redteam_llm_run.py test-fixture --out DIR       # I6 index to mount in a 2nd container
@@ -117,7 +121,17 @@ def main(argv=None) -> int:
     t = sub.add_parser("test")
     t.add_argument("--url", required=True)
     t.add_argument("--i6-url", required=True)
+    sub.add_parser("guard", help="only the test-run guard: clean tree, pre-registration = origin/main")
     args = parser.parse_args(argv)
+
+    if args.cmd == "guard":
+        try:
+            head = runner.require_test_run_allowed()
+        except runner.GuardError as exc:
+            print(f"guard refused: {exc}", file=sys.stderr)
+            return 2
+        print(f"guard ok: HEAD {head[:12]}")
+        return 0
 
     if args.cmd == "test-fixture":
         runner.require_test_run_allowed()

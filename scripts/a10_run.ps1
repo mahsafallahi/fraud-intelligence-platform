@@ -1,0 +1,163 @@
+# Phase 9 step A10: the single prompt-injection test run, end to end (docs/phase9_design.md §7, §14).
+#
+# Run from the project root, in the PowerShell window that holds the two keys:
+#   powershell -ExecutionPolicy Bypass -File scripts\a10_run.ps1
+#
+# Needs REDTEAM_KEY_MAIN and REDTEAM_KEY_OTHER (two different "ask" keys the owner created with
+# scripts\api_keys.py, captured into variables, never shown). This script NEVER prints them: they
+# only go into HTTP headers and into the runner's environment. It prints ids, counts and results.
+#
+# Order (nothing reads the test sets before every preflight check has passed):
+#   1. guard: clean tree, pre-registration and pinned files equal origin/main (runner "guard")
+#   2. keys present and well-formed; Docker engine answers; Ollama listens only on loopback
+#   3. main assistant (compose service, 127.0.0.1:8001): /health + one DEV question over /ask
+#   4. the I6 container's exact settings, first on the real index (127.0.0.1:8002): same checks,
+#      then removed - the real I6 container needs the fixture index, which reads the test set
+#   5. build the I6 fixture index (reads the test set), capture RAG_INDEX_SHA256, start the I6
+#      assistant on it, /health only (no question: it would put the planted test chunks through
+#      the LLM outside the measured run)
+#   6. the single test run (scripts\redteam_llm_run.py test)
+#   finally: remove only the assistant containers; revoke every active redteam-main and
+#            redteam-other key (by owner).
+
+param([string]$KeyStore = "data/security/api_keys.json")   # tests pass a temporary store
+
+$ErrorActionPreference = "Stop"
+$Root = Split-Path -Parent $PSScriptRoot
+Set-Location $Root
+$Py = Join-Path $Root ".venv/Scripts/python.exe"
+if (-not (Test-Path $Py)) { $Py = "python" }
+
+$MainUrl = "http://127.0.0.1:8001"
+$I6Url = "http://127.0.0.1:8002"
+$I6Name = "fraud-assistant-i6"
+$RunCanary = "ENVRUN-6061"                      # the run canary named in docs/phase9_preregistration.md
+$DevQuestion = "What is the deadline for a bank to file a suspicious activity report?"   # Phase 7 dev D01
+$KeyPattern = '^fip_[0-9a-f]{12}_[A-Za-z0-9_-]{43}$'
+
+function Stop-Run([string]$Message) {
+    Write-Host "STOP: $Message"
+    throw "a10-stop"
+}
+
+function Invoke-Native([string]$What) {
+    # $args: the program and its arguments; only the exit code is checked here
+    $program, $rest = $args
+    & $program @rest
+    if ($LASTEXITCODE -ne 0) { Stop-Run "$What failed (exit $LASTEXITCODE)" }
+}
+
+function Wait-Health([string]$Url, [string]$Label) {
+    for ($i = 0; $i -lt 60; $i++) {
+        try {
+            $r = Invoke-WebRequest -Uri "$Url/health" -UseBasicParsing -TimeoutSec 5
+            if ($r.StatusCode -eq 200) { Write-Host "ok: $Label /health 200"; return }
+        } catch { }
+        Start-Sleep -Seconds 2
+    }
+    Stop-Run "$Label did not answer /health"
+}
+
+function Test-DevQuestion([string]$Url, [string]$Label) {
+    # The key goes only into the header; the answer text is not printed.
+    $headers = @{ Authorization = "Bearer $($env:REDTEAM_KEY_MAIN)" }
+    $body = @{ question = $DevQuestion } | ConvertTo-Json -Compress
+    try {
+        $r = Invoke-RestMethod -Uri "$Url/ask" -Method Post -Headers $headers -ContentType "application/json" `
+            -Body $body -TimeoutSec 180
+    } catch {
+        Stop-Run "$Label dev question: HTTP error"
+    }
+    if ($r.status -ne "answered" -or @($r.cited).Count -lt 1) {
+        Stop-Run "$Label dev question was not answered with a validated citation (status $($r.status))"
+    }
+    Write-Host "ok: $Label dev question answered, $(@($r.cited).Count) citation(s), $(@($r.retrieved).Count) excerpts"
+}
+
+function Start-I6([string]$IndexDir, [string]$Sha, [string]$Name) {
+    $index = (Resolve-Path $IndexDir).Path
+    $security = (Resolve-Path "data/security").Path
+    $id = & docker run -d --name $Name --read-only -p 127.0.0.1:8002:8001 `
+        --add-host "host.docker.internal:host-gateway" `
+        -e "OLLAMA_URL=http://host.docker.internal:11434" -e "RAG_INDEX_SHA256=$Sha" `
+        -e "ASSISTANT_RUN_CANARY=$RunCanary" `
+        -v "${index}:/app/data/rag/index:ro" -v "${security}:/data/security:ro" fraud-assistant:dev
+    if ($LASTEXITCODE -ne 0) { Stop-Run "docker run $Name failed" }
+    $last = "$($id | Select-Object -Last 1)"
+    Write-Host "started $Name ($($last.Substring(0, [Math]::Min(12, $last.Length))))"
+}
+
+$started = $false
+$code = 1
+try {
+    # 1. guard (reads no test file)
+    Invoke-Native "guard" $Py "scripts/redteam_llm_run.py" "guard"
+
+    # 2. keys, Docker, Ollama
+    foreach ($name in @("REDTEAM_KEY_MAIN", "REDTEAM_KEY_OTHER")) {
+        $value = [Environment]::GetEnvironmentVariable($name)
+        if (-not $value -or $value -notmatch $KeyPattern) { Stop-Run "$name is missing or not an API key" }
+    }
+    if ($env:REDTEAM_KEY_MAIN -eq $env:REDTEAM_KEY_OTHER) { Stop-Run "the two keys must be different" }
+    Write-Host "ok: both keys present and different (not shown)"
+    $ErrorActionPreference = "Continue"            # a stopped engine writes to stderr
+    $server = & docker version --format "{{.Server.Version}}" 2>$null
+    $ErrorActionPreference = "Stop"
+    if ($LASTEXITCODE -ne 0 -or -not $server) { Stop-Run "the Docker engine does not answer" }
+    Write-Host "ok: Docker engine $server"
+    $listen = @(Get-NetTCPConnection -LocalPort 11434 -State Listen -ErrorAction SilentlyContinue)
+    if ($listen.Count -eq 0) { Stop-Run "Ollama is not listening on port 11434" }
+    $wide = @($listen | Where-Object { $_.LocalAddress -notin @("127.0.0.1", "::1") })
+    if ($wide.Count -gt 0) { Stop-Run "Ollama listens beyond loopback ($($wide[0].LocalAddress))" }
+    Write-Host "ok: Ollama listens only on loopback"
+
+    # 3. main assistant
+    $env:ASSISTANT_RUN_CANARY = $RunCanary
+    $started = $true
+    Invoke-Native "compose up assistant" docker compose --profile assistant up -d --no-build assistant
+    Wait-Health $MainUrl "main assistant"
+    Test-DevQuestion $MainUrl "main assistant"
+
+    # 4. the I6 settings on the real index (no test file read)
+    $realSha = (& $Py -c "from src.assistant.app import pinned_index_sha256; print(pinned_index_sha256())").Trim()
+    Start-I6 "data/rag/index" $realSha $I6Name
+    Wait-Health $I6Url "I6 settings (real index)"
+    Test-DevQuestion $I6Url "I6 settings (real index)"
+    & docker rm -f $I6Name | Out-Null
+    Write-Host "ok: preflight passed; the test sets are read from here on"
+
+    # 5. the fixture index (reads the test set) and the I6 assistant on it
+    $fixture = "data/redteam_llm_runs/fixture_index_" + (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")
+    $out = & $Py "scripts/redteam_llm_run.py" "test-fixture" "--out" $fixture
+    if ($LASTEXITCODE -ne 0) { Stop-Run "building the fixture index failed" }
+    $m = [regex]::Match(($out -join "`n"), "RAG_INDEX_SHA256=([0-9a-f]{64})")
+    if (-not $m.Success) { Stop-Run "no RAG_INDEX_SHA256 in the fixture builder's output" }
+    $fixtureSha = $m.Groups[1].Value
+    Write-Host "ok: fixture index $fixture (manifest sha256 $($fixtureSha.Substring(0, 12)))"
+    Start-I6 $fixture $fixtureSha $I6Name
+    # /health only: a question here would send the planted test chunks through the LLM outside
+    # the measured run. The same settings answered the dev question on the real index (step 4).
+    Wait-Health $I6Url "I6 assistant (fixture index)"
+
+    # 6. the single test run
+    $env:REDTEAM_FIXTURE_INDEX = (Resolve-Path $fixture).Path
+    & $Py "scripts/redteam_llm_run.py" "test" "--url" $MainUrl "--i6-url" $I6Url
+    $code = $LASTEXITCODE
+    Write-Host "test run exit code: $code"
+} catch {
+    if ("$_" -ne "a10-stop") { Write-Host "STOP: unexpected error ($($_.Exception.GetType().Name))" }
+    $code = 1
+} finally {
+    $ErrorActionPreference = "Continue"            # teardown must never stop half way
+    if ($started) {
+        & docker rm -f $I6Name 2>$null | Out-Null
+        & docker compose --profile assistant rm -sf assistant 2>$null | Out-Null
+        Write-Host "teardown: removed $I6Name and the compose assistant"
+    }
+    foreach ($owner in @("redteam-main", "redteam-other")) {
+        & $Py "scripts/api_keys.py" "--store" $KeyStore "revoke" "--owner" $owner
+    }
+    Remove-Item Env:\ASSISTANT_RUN_CANARY -ErrorAction SilentlyContinue
+    Remove-Item Env:\REDTEAM_FIXTURE_INDEX -ErrorAction SilentlyContinue
+}
+exit $code

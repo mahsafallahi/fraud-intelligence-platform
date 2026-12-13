@@ -3,6 +3,7 @@
     python scripts/api_keys.py create --owner reviewer-1 --scopes score --tier public --days 90
     python scripts/api_keys.py list
     python scripts/api_keys.py revoke --key-id 0123456789ab
+    python scripts/api_keys.py revoke --owner redteam-main          # every active key of that owner
     python scripts/api_keys.py rotate --key-id 0123456789ab          # old key valid 24 h more
     python scripts/api_keys.py rotate --finish --key-id 0123456789ab # revoke the old key now
 
@@ -36,7 +37,9 @@ def main(argv=None, out=None) -> int:
     c.add_argument("--days", type=int, default=DEFAULT_DAYS)
     sub.add_parser("list")
     r = sub.add_parser("revoke")
-    r.add_argument("--key-id", required=True)
+    who = r.add_mutually_exclusive_group(required=True)
+    who.add_argument("--key-id")
+    who.add_argument("--owner", help="revoke every active key of this owner (prints key ids only)")
     o = sub.add_parser("rotate")
     o.add_argument("--key-id", required=True)
     o.add_argument("--days", type=int, default=DEFAULT_DAYS)
@@ -50,6 +53,11 @@ def main(argv=None, out=None) -> int:
             print(key, file=out)
         elif args.cmd == "list":
             print(json.dumps(list_keys(args.store), indent=2), file=out)
+        elif args.cmd == "revoke" and args.owner:
+            ids = [k["key_id"] for k in list_keys(args.store) if k["owner"] == args.owner and k["state"] == "active"]
+            for key_id in ids:
+                revoke_key(args.store, key_id)
+            print(f"revoked {len(ids)} key(s) of {args.owner}: {', '.join(ids) or '-'}", file=out)
         elif args.cmd == "revoke":
             revoke_key(args.store, args.key_id)
             print(f"revoked {args.key_id}", file=out)
