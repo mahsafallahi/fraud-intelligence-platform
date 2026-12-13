@@ -299,3 +299,28 @@ peaks at 2,355–2,487 MiB in Linux (1,626–1,826 MiB on Windows).
   of all 92 days in `.venv`, identical to the plain runs (probabilities max difference 0).
 - **The older F-alone plain store** lacks the monitoring key `psi_bundle` (written before
   `a5f9a5b`); it is left out of that comparison only.
+
+# Step B6: the container 1,000-request test, rerun for a clean record
+
+The A9 run of this test (2026-12-13) gave the right answers but failed afterwards on unclosed
+warnings under `-W error` (fixed in `ffb4a63`). It was rerun with a fresh temporary analyst
+key (created with `scripts/api_keys.py`, never printed, revoked by owner afterwards), the API
+container `fraud-api:dev` on `127.0.0.1:8000`, test
+`tests/test_api_parity.py::test_container_http_analyst_response_and_p99`. The S5 limit
+(p99 ≤ 200 ms) was not changed.
+
+| Run | Time (UTC) | Rows | Mismatches (alert / reasons) | raw_score / probabilities max diff | p50 | p95 | p99 | max | Waits on 429 | S5 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A9 (for comparison) | 2026-12-13, afternoon | 1,000 | 0 / 0 | 0 / 1.110e-16 | 37.6 | 49.7 | 54.0 | 124.0 | 943 | met (then failed on cleanup) |
+| B6, run 1 | 2026-12-13, ~20:00 | 1,000 | 0 / 0 | 0 / 1.110e-16 | 46.3 | 154.4 | **220.8** | 309.2 | 910 | **not met** |
+| B6, run 2 (the one rerun) | 2026-12-13, 21:46–22:03 | 1,000 | 0 / 0 | 0 / 1.110e-16 | 86.0 | 138.5 | **175.1** | 227.8 | 887 | **met** |
+
+- **Run 1: S5 not met, p99 220.8 ms.** Likely cause, unproven: load on the machine at the time
+  (Docker builds and replay runs of round B had been running on the same laptop that evening).
+- **Run 2** started only after checking and logging, at 21:45:56 UTC, that no container ran
+  (0 of this project, 0 in total) and no Python, pytest, dbt or Docker build/compose/run
+  process was running. It met S5.
+- Latencies count answered requests only (not the waits). Run 2's p50 is higher than A9's
+  (86.0 vs 37.6 ms); the reason was not investigated.
+- After each run: the key revoked (ids `feb2526a948f`, `9c4f88f2a0cf`), the container stopped
+  and removed, 0 key strings in the saved output, the 8 non-project containers unchanged.
