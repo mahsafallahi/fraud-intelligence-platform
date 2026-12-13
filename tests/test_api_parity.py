@@ -12,7 +12,8 @@ is_fraud and gender are dropped right after loading and never used.
 Pass rules (decided 2026-11-19):
 - in process (.venv): features exact; raw log-odds, raw and calibrated
   probability exact; alert flags and top-3 reasons 100% identical.
-- container (Linux, API_URL set): raw log-odds exact; probabilities may differ
+- container (Linux; docker exec on all rows, and 1,000 rows over HTTP with API_URL + API_KEY):
+  raw log-odds exact; probabilities may differ
   only at float rounding level (<= 1e-12); flags and reasons 100% identical.
 The measured maxima and the latency are printed (run with -s to see them).
 """
@@ -122,31 +123,115 @@ def test_in_process_api_equals_offline(offline):
     assert p99 <= P99_LIMIT_MS
 
 
-@pytest.mark.container
-def test_container_api_equals_offline(offline):
-    bundle, X, sample = offline
-    url = os.environ["API_URL"].rstrip("/") + "/score"
-    latencies, max_diff = [], {"raw_score": 0.0, "probability_raw": 0.0, "probability_calibrated": 0.0}
-    flag_mismatch = reason_mismatch = 0
-    for r in sample.itertuples():
-        data = json.dumps(request_body(r)).encode()
-        req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
-        t0 = time.perf_counter()
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            body = json.loads(resp.read())
-        latencies.append(1000 * (time.perf_counter() - t0))
+# ---------------------------------------------------------------- container (Phase 9, step A9)
+# Since Phase 9 every request needs an API key and one key may score 1/s (burst 10) and
+# 1,000 times per UTC day, so the ~3,000-row container check is split (owner's decision,
+# 2026-12-13): (1) parity on ALL rows inside the running API container with docker exec
+# (same image and Linux build, scoring code only, no HTTP); (2) 1,000 rows over HTTP with an
+# analyst key from API_KEY, paced by Retry-After, through the full security layer, for the
+# analyst response and the p99 latency. Environment: API_URL, API_KEY (never printed),
+# API_CONTAINER (default fraud-platform-api-1).
+
+IN_CONTAINER = """
+import json, sys
+from datetime import datetime
+from src.api.bundle import load_bundle
+from src.api.history import SnapshotStore
+from src.api.scoring import score_transaction
+bundle, store = load_bundle("/app/models/F"), SnapshotStore("/data/serving.duckdb")
+out = []
+for r in json.load(sys.stdin):
+    s = score_transaction(bundle, store, card_key=r["card_key"], trans_ts=datetime.fromisoformat(r["trans_ts"]),
+                          amt=r["amt"], category=r["category"], merch_lat=r["merch_lat"], merch_long=r["merch_long"])
+    out.append({"raw_score": s.raw_score, "probability_raw": s.probability_raw,
+                "probability_calibrated": s.probability_calibrated, "alert": s.alert, "reasons": s.reasons})
+store.close()
+json.dump(out, sys.stdout)
+"""
+
+
+def compare(bundle, X, rows, outputs):
+    """Max |diff| per number, and counts of alert and reason mismatches (container rules)."""
+    max_diff = {"raw_score": 0.0, "probability_raw": 0.0, "probability_calibrated": 0.0}
+    flags = reasons = 0
+    for r, body in zip(rows, outputs):
         for k in max_diff:
             max_diff[k] = max(max_diff[k], abs(body[k] - getattr(r, k)))
-        flag_mismatch += body["alert"] != bool(r.probability_raw >= bundle.threshold)
+        flags += body["alert"] != bool(r.probability_raw >= bundle.threshold)
         off = offline_reasons(bundle, X, r.Index)
         same = [(a["feature"], a["value"]) for a in body["reasons"]] == [(b["feature"], b["value"]) for b in off]
         close = all(abs(a["contribution"] - b["contribution"]) <= CONTAINER_PROB_TOL
                     for a, b in zip(body["reasons"], off))
-        reason_mismatch += not (same and close)
-    p99 = summarise("container", latencies, max_diff, len(sample))
-    print(f"  alert flag mismatches: {flag_mismatch} | reason mismatches: {reason_mismatch}")
-    assert flag_mismatch == 0 and reason_mismatch == 0
+        reasons += not (same and close)
+    return max_diff, flags, reasons
+
+
+def assert_container_rules(max_diff, flags, reasons):
+    assert flags == 0 and reasons == 0
     assert max_diff["raw_score"] == 0.0
     assert max_diff["probability_raw"] <= CONTAINER_PROB_TOL
     assert max_diff["probability_calibrated"] <= CONTAINER_PROB_TOL
+
+
+@pytest.mark.container
+def test_container_scoring_equals_offline_on_all_rows(offline):
+    """(1) Every sample row scored inside the running API container (docker exec, no HTTP)."""
+    import subprocess
+    bundle, X, sample = offline
+    rows = list(sample.itertuples())
+    name = os.environ.get("API_CONTAINER", "fraud-platform-api-1")
+    run = subprocess.run(["docker", "exec", "-i", name, "python", "-c", IN_CONTAINER],
+                         input=json.dumps([request_body(r) for r in rows]), capture_output=True,
+                         text=True, timeout=1800)
+    assert run.returncode == 0, run.stderr[-2000:]
+    outputs = json.loads(run.stdout)
+    assert len(outputs) == len(rows)
+    max_diff, flags, reasons = compare(bundle, X, rows, outputs)
+    print(f"\n[container, docker exec] rows compared: {len(rows):,}")
+    for k, v in max_diff.items():
+        print(f"  max |diff| {k}: {v:.3e}")
+    print(f"  alert flag mismatches: {flags} | reason mismatches: {reasons}")
+    assert_container_rules(max_diff, flags, reasons)
+
+
+N_HTTP = 1000
+
+
+@pytest.mark.container
+def test_container_http_analyst_response_and_p99(offline):
+    """(2) 1,000 rows over HTTP with the analyst key, paced by Retry-After; latency counts
+    only the answered requests (not the waits)."""
+    import urllib.error
+    key = os.environ.get("API_KEY")
+    if not key:
+        pytest.skip("container: API_KEY is not set")
+    bundle, X, sample = offline
+    rows = list(sample.itertuples())[:N_HTTP]
+    url = os.environ["API_URL"].rstrip("/") + "/score"
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key}"}
+    latencies, outputs, waits = [], [], 0
+    for r in rows:
+        data = json.dumps(request_body(r)).encode()
+        while True:
+            req = urllib.request.Request(url, data=data, headers=headers)
+            t0 = time.perf_counter()
+            try:
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    body = json.loads(resp.read())
+                latencies.append(1000 * (time.perf_counter() - t0))
+                break
+            except urllib.error.HTTPError as e:
+                with e:                                     # close it, or -W error fails on cleanup
+                    err = json.loads(e.read())
+                assert e.code == 429 and err == {"code": "rate_limited"}, (e.code, err)
+                waits += 1
+                time.sleep(float(e.headers["Retry-After"]))
+        assert set(body) == {"request_id", "client_ref", "model_version", "raw_score", "probability_raw",
+                             "probability_calibrated", "alert", "threshold", "reasons"}
+        outputs.append(body)
+    max_diff, flags, reasons = compare(bundle, X, rows, outputs)
+    p99 = summarise("container, HTTP analyst tier", latencies, max_diff, len(rows))
+    print(f"  alert flag mismatches: {flags} | reason mismatches: {reasons} | 429 waits: {waits}")
+    assert_container_rules(max_diff, flags, reasons)
+    assert len(latencies) == N_HTTP
     assert p99 <= P99_LIMIT_MS
