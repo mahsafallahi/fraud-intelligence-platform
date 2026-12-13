@@ -1,0 +1,14 @@
+# Replay venv in the Airflow image (Phase 9, step B2; docs/phase9_design.md §9, §16): the
+# packages `python -m src.replay.cli run-day` needs (replay engine, retraining with the
+# calibrator, monitoring), at the versions of .venv / constraints-ci.txt. pydantic is in the
+# design's list; the replay's import chain does not import it.
+# The image installs requirements-replay.lock (every package pinned with its wheel hash,
+# Linux x86_64, CPython 3.12) into /opt/replay-venv, never into Airflow's own environment.
+lightgbm==4.7.0
+numpy==2.5.3
+pandas==3.0.5
+scipy==1.18.1
+duckdb==1.5.6
+pydantic==2.14.1
+scikit-learn==1.9.1
+pyarrow==25.0.1
