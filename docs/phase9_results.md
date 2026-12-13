@@ -312,11 +312,12 @@ container `fraud-api:dev` on `127.0.0.1:8000`, test
 | Run | Time (UTC) | Rows | Mismatches (alert / reasons) | raw_score / probabilities max diff | p50 | p95 | p99 | max | Waits on 429 | S5 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | A9 (for comparison) | 2026-12-13, afternoon | 1,000 | 0 / 0 | 0 / 1.110e-16 | 37.6 | 49.7 | 54.0 | 124.0 | 943 | met (then failed on cleanup) |
-| B6, run 1 | 2026-12-13, ~20:00 | 1,000 | 0 / 0 | 0 / 1.110e-16 | 46.3 | 154.4 | **220.8** | 309.2 | 910 | **not met** |
+| B6, run 1 | 2026-12-13, 20:07–20:24 | 1,000 | 0 / 0 | 0 / 1.110e-16 | 46.3 | 154.4 | **220.8** | 309.2 | 910 | **not met** |
 | B6, run 2 (the one rerun) | 2026-12-13, 21:46–22:03 | 1,000 | 0 / 0 | 0 / 1.110e-16 | 86.0 | 138.5 | **175.1** | 227.8 | 887 | **met** |
 
-- **Run 1: S5 not met, p99 220.8 ms.** Likely cause, unproven: load on the machine at the time
-  (Docker builds and replay runs of round B had been running on the same laptop that evening).
+- **Run 1: S5 not met, p99 220.8 ms.** Likely cause, unproven: load on the machine at the time.
+  What else was running was not checked before run 1; the image builds and local replay runs of
+  round B had finished shortly before it.
 - **Run 2** started only after checking and logging, at 21:45:56 UTC, that no container ran
   (0 of this project, 0 in total) and no Python, pytest, dbt or Docker build/compose/run
   process was running. It met S5.
