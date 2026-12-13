@@ -137,3 +137,37 @@ def test_real_subprocess_with_the_allow_listed_environment():
     with pytest.raises(Fail):
         replay_task.run_cli(["check-day", "--out", "does-not-exist-xyz", "--date", "2020-10-01"], Fail,
                             python=sys.executable)
+
+
+# --- Phase 9 B3: the Airflow image ---------------------------------------------------------
+def test_airflow_layer_keeps_the_requirements_it_was_built_with():
+    """Airflow's own packages must not change (S13): its layer installs the frozen copy of
+    requirements.txt as of the image build (29578ba), which has no duckdb or lightgbm."""
+    req = PROJECT_ROOT / "docker" / "airflow" / "requirements-airflow.txt"
+    # = SHA-256 of `git show 29578ba:requirements.txt`
+    assert hashlib.sha256(req.read_bytes()).hexdigest() == \
+        "f5571625c970faf65c6a818d80ae71217ce2742dcbd3ae025cf94ba30c24253f"
+    assert req.read_text(encoding="utf-8").splitlines() == [
+        "pandas==3.0.5", "pyarrow==25.0.1", "requests==2.34.2", "python-dotenv==1.2.3"]
+    df = (PROJECT_ROOT / "docker" / "airflow" / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY docker/airflow/requirements-airflow.txt /tmp/requirements.txt" in df
+    assert "COPY requirements.txt" not in df
+    ignore = (PROJECT_ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert "!docker/airflow/requirements-airflow.txt" in ignore and "!requirements-replay.lock" in ignore
+
+
+def test_replay_venv_is_separate_and_hash_pinned():
+    df = (PROJECT_ROOT / "docker" / "airflow" / "Dockerfile").read_text(encoding="utf-8")
+    block = df[df.index("COPY requirements-replay.lock"):]
+    code = "\n".join(line for line in df.splitlines() if not line.lstrip().startswith("#"))
+    assert "python -m venv /opt/replay-venv" in block and "--system-site-packages" not in code
+    assert "/opt/replay-venv/bin/pip install --no-cache-dir --only-binary=:all: --no-deps --require-hashes" in block
+    assert block.rstrip().endswith("USER airflow")
+    assert replay_task.REPLAY_PYTHON == "/opt/replay-venv/bin/python"
+    # Airflow's pip is called once, for Airflow itself, before the replay block
+    assert df.count("RUN pip install") == 1 and df.index("RUN pip install") < df.index("/opt/replay-venv")
+
+
+def test_compose_mounts_the_bundle_read_only():
+    compose = (PROJECT_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "- ./models:/opt/airflow/project/models:ro" in compose

@@ -34,6 +34,8 @@ x-airflow-common: &airflow-common
     - ./src/airflow/dags:/opt/airflow/dags
     - ./src:/opt/airflow/project/src
     - ./data:/opt/airflow/project/data
+    # Phase 9 B3: model F's bundle for the replay DAG, read-only (load_bundle checks its hashes)
+    - ./models:/opt/airflow/project/models:ro
     - airflow-logs:/opt/airflow/logs
   depends_on: &airflow-depends-on
     postgres:

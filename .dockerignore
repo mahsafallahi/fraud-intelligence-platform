@@ -1,5 +1,6 @@
 # The build only needs the requirement files; code and data are mounted at runtime.
 # Excluding everything else keeps data/ (~1 GB), the venvs and .env out of the build.
 *
-!requirements.txt
+!docker/airflow/requirements-airflow.txt
 !requirements-dbt.lock
+!requirements-replay.lock
