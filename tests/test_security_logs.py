@@ -107,3 +107,60 @@ def test_no_planted_value_in_any_log(planted, secure_app, monkeypatch, caplog, c
     found = sorted(v for v in forbidden if v in text)
     assert found == [], found
     assert KEY_RE.match(analyst).group(1) in text          # the key_id is allowed (and present)
+
+
+# ---------------------------------------------------------------- container variant (Phase 9 A9, marker container)
+
+@pytest.mark.container
+def test_container_logs_hold_no_planted_value():
+    """Planted values sent to the running API container (API_URL, API_KEY = an analyst key)
+    never appear in `docker logs`. Positive control first: each answered request's
+    X-Request-ID and the key's public key_id must be found in the captured logs.
+    Run after the 1,000-request HTTP check, /score may answer 429 (daily quota): the planted
+    bodies are still sent; the 413/415/422 paths are covered in process above."""
+    import os
+    import subprocess
+    import urllib.error
+    import urllib.request
+    key = os.environ.get("API_KEY")
+    if not key:
+        pytest.skip("container: API_KEY is not set")
+    base = os.environ["API_URL"].rstrip("/")
+    name = os.environ.get("API_CONTAINER", "fraud-platform-api-1")
+    since = subprocess.run(["docker", "exec", name, "date", "-u", "+%Y-%m-%dT%H:%M:%SZ"],
+                           capture_output=True, text=True, check=True).stdout.strip()
+    body = {"card_key": UNKNOWN_CARD, "trans_ts": "2020-12-01T10:13:47", "amt": AMT, "category": "travel",
+            "merch_lat": LAT, "merch_long": LONG, "client_ref": REF}
+
+    def call(method, path, data=None, auth=f"Bearer {key}", ctype="application/json"):
+        headers = {"Content-Type": ctype}
+        if auth is not None:
+            headers["Authorization"] = auth
+        req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return r.status, r.headers.get("X-Request-ID")
+        except urllib.error.HTTPError as e:
+            with e:                                         # close it, or -W error fails on cleanup
+                return e.code, e.headers.get("X-Request-ID")
+
+    raw = json.dumps(body).encode()
+    results = [call("GET", "/health", auth=None), call("GET", "/model-info"),
+               call("POST", "/score", raw), call("POST", "/score", raw, auth=None),
+               call("POST", "/score", raw, auth=f"Bearer {key[:-2]}xx"),
+               call("POST", "/score", json.dumps({**body, "amt": -AMT}).encode()),
+               call("POST", "/score", raw, ctype="text/plain")]
+    statuses = [s for s, _ in results]
+    assert 200 in statuses and 401 in statuses
+    logs = subprocess.run(["docker", "logs", "--since", since, name], capture_output=True, text=True, check=True)
+    text = logs.stdout + logs.stderr
+    for status, rid in results:                              # positive control: capture works
+        if status != 200 or rid is None:
+            continue
+        assert rid in text
+    assert KEY_RE.match(key).group(1) in text                # the key_id is allowed and present
+    text = UUID.sub("<uuid>", text)
+    forbidden = renderings([UNKNOWN_CARD, REF, "10:13:47", KEY_RE.match(key).group(2), key])
+    found = sorted(v for v in forbidden if v in text)
+    print(f"\n[container logs] statuses {statuses}; captured {len(text.splitlines())} lines; planted values found: {len(found)}")
+    assert found == []
