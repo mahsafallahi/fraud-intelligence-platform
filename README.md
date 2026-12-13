@@ -32,6 +32,10 @@ Python · PostgreSQL · Airflow · dbt · Great Expectations · Scikit-learn · 
 Bronze keeps every source as received (strings or the raw response body) plus
 `_`-prefixed ingestion metadata. Each run overwrites its own partition, so re-runs never duplicate data.
 
+## What I did in each role
+<!-- owner writes this section: the text follows in a separate step -->
+*This section is written by the project owner.*
+
 ## How to Run
 
 ### 1. Local setup
