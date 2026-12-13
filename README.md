@@ -28,7 +28,7 @@ Status: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)
 A fraud score alone does not tell a bank what to do. This project turns the score into decisions
 under real constraints:
 - **Who to review (decision rule):** a frozen alert threshold that produced 10.5 alerts per day
-  on the held-out quarter, within a review capacity of about 12 per day, instead of an accuracy
+  on the held-out quarter, within a review capacity of 12 per day, instead of an accuracy
   number. Sources: [API design](docs/api_design.md), [model results](docs/model_results.md).
 - **Whether an intervention pays off (decision experiment):** an A/B design for step-up
   verification, with honest power and the break-even checkout-abandonment rate (38–61%).
