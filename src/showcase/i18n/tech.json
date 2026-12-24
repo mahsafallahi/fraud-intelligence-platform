@@ -16,5 +16,6 @@
  "notes": "Phase 7 deterministic baseline, model {model}, index {index}, generated {date}; not human-audited (docs/phase8_results.md §11)",
  "chart.confusion": "confusion matrix at the frozen threshold, test quarter; derived from published counts: TP from docs/model_results.md §12a, alerts from docs/api_design.md §2, FP = alerts - TP, FN = fraud - TP, TN = transactions - alerts - FN",
  "cm.f1": "F1",
- "chart.curve": "recall and dollar recall vs alerts per day, validation 2020-07-01..2020-09-23 only (src/showcase/threshold_curve.py); frozen threshold: 1,000 alerts, 830 caught, recall 0.8478 (docs/model_results.md §7)"
+ "chart.curve": "recall and dollar recall vs alerts per day, validation 2020-07-01..2020-09-23 only (src/showcase/threshold_curve.py); frozen threshold: 1,000 alerts, 830 caught, recall 0.8478 (docs/model_results.md §7)",
+ "chart.shap": "global SHAP importance: share of mean |SHAP|, exact TreeSHAP on all 228,187 validation rows; published top-8 shares, not recomputed; docs/model_results.md §10"
 }

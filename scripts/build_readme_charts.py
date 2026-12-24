@@ -105,7 +105,30 @@ def curve_png() -> Path:
     return save(fig, "threshold_curve.png")
 
 
-BUILDERS = [confusion_png, curve_png]
+FEATURE_LABELS = {"amt": "Amount", "category": "Merchant category", "amt_vs_card_median": "Amount vs card's usual amount",
+                  "hour": "Hour of day", "secs_since_prev": "Time since previous payment", "is_night": "Night (22 to 3)",
+                  "card_txn_24h": "Card payments in 24 h", "age_band": "Age band"}
+
+
+def shap_png() -> Path:
+    fig = figure(7.2, 4.4, "What drives the score (global SHAP, validation)",
+                 "Share of mean absolute SHAP over all validation rows; published shares, not recomputed.")
+    ax = fig.add_axes([0.36, 0.08, 0.56, 0.7], facecolor=P["page"])
+    labels = [FEATURE_LABELS[f] for f, _ in CH.SHAP][::-1]
+    values = [v for _, v in CH.SHAP][::-1]
+    colours = [P["model"] if i >= len(values) - 2 else P["highlight"] for i in range(len(values))]
+    ax.barh(labels, values, color=colours, height=0.62)
+    for i, v in enumerate(values):
+        ax.text(v + 0.4, i, f"{v:.1f}%", va="center", fontsize=10.5, color=P["text"])
+    ax.set_xlim(0, 32)
+    ax.xaxis.set_visible(False)
+    for side in ("top", "right", "bottom"):
+        ax.spines[side].set_visible(False)
+    ax.tick_params(axis="y", length=0, labelsize=10.5, labelcolor=P["text"])
+    return save(fig, "shap_importance.png")
+
+
+BUILDERS = [confusion_png, curve_png, shap_png]
 
 
 def main() -> int:

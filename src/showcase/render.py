@@ -246,6 +246,14 @@ def curve_chart(p: Page) -> str:
                      t("curve.x"), marker_y=f["recall"])
 
 
+def shap_chart(p: Page) -> str:
+    s = p.s
+    rows = [(p.raw(f"feat.{f}"), [v / 100]) for f, v in CH.SHAP]
+    return svg.hbars(s["chart.shap.title"], rows, [(s["shap.series"], "c-primary")], lambda v: f"{100 * v:.1f}%",
+                     x_max=0.3, ticks=(0, 0.1, 0.2, 0.3),
+                     row_classes=[["c-primary"] if i < 2 else ["c-hl"] for i in range(len(rows))])
+
+
 def page_results(p: Page) -> str:
     s = p.s
     models = svg.hbars(s["chart.models.title"], [(s[f"model.{m}"], [r, d]) for m, r, d in C.MODELS],
@@ -260,7 +268,7 @@ def page_results(p: Page) -> str:
                     row_classes=[["c-primary"] if a == "none" else ["c-fraud"] for a, _ in C.REDTEAM])
     promo = svg.forest(s["chart.promo.title"], [(s[f"promo.{k}"], d, lo, hi, ok) for k, d, lo, hi, ok in C.PROMOTIONS],
                        C.PROMOTION_LIMIT, s["promo.limit"], (s["promo.promoted"], s["promo.not_promoted"]))
-    return "".join([figure(p, "confusion", confusion_chart(p)), figure(p, "curve", curve_chart(p)), figure(p, "models", models), figure(p, "ttd", ttd), figure(p, "redteam", red),
+    return "".join([figure(p, "confusion", confusion_chart(p)), figure(p, "curve", curve_chart(p)), figure(p, "shap", shap_chart(p)), figure(p, "models", models), figure(p, "ttd", ttd), figure(p, "redteam", red),
                     figure(p, "promo", promo)])
 
 

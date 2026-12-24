@@ -106,5 +106,16 @@
  "curve.x": "Fraud alerts per day",
  "curve.recall": "Share of fraud caught",
  "curve.dollar": "Share of fraud money caught",
- "curve.frozen": "Frozen threshold: {n} alerts, {r} of fraud caught"
+ "curve.frozen": "Frozen threshold: {n} alerts, {r} of fraud caught",
+ "chart.shap.title": "What drives the score (validation period)",
+ "chart.shap.text": "Each feature's share of the model's total explanation weight, averaged over all validation payments. Amount and merchant category carry almost half.",
+ "shap.series": "Share of explanation weight",
+ "feat.amt": "Amount",
+ "feat.category": "Merchant category",
+ "feat.amt_vs_card_median": "Amount vs the card's usual amount",
+ "feat.hour": "Hour of day",
+ "feat.secs_since_prev": "Time since the card's previous payment",
+ "feat.is_night": "Night (22 to 3)",
+ "feat.card_txn_24h": "Card payments in the past 24 hours",
+ "feat.age_band": "Age band"
 }

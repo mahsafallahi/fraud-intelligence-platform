@@ -57,7 +57,7 @@ def test_site_results_page_shows_the_matrix_in_every_language():
 
 
 def test_readme_images_exist_and_are_png():
-    for name in ("confusion_matrix.png", "threshold_curve.png"):
+    for name in ("confusion_matrix.png", "threshold_curve.png", "shap_importance.png"):
         data = (PROJECT_ROOT / "docs" / "img" / name).read_bytes()
         assert data[:8] == b"\x89PNG\r\n\x1a\n", name
         assert b"Software" not in data[:4096], name             # no library/version stamp
@@ -127,3 +127,21 @@ def test_site_shows_the_curve_with_the_frozen_threshold():
         html = doc(f"site/{lang}/results.html")
         assert html.count('class="c-line-model"') >= 2 and 'class="c-limit"' in html, lang
         assert "1,000" in html and "84.8%" in html, lang
+
+
+# ---------------------------------------------------------------- c) global SHAP importance
+def test_shap_shares_are_the_published_top_eight():
+    text = doc(CH.MODEL_RESULTS)
+    assert CH.SHAP_LITERAL in text and CH.SHAP_ROWS[1] in text
+    for _, share in CH.SHAP:
+        assert f"({share}%)" in CH.SHAP_LITERAL
+    assert [v for _, v in CH.SHAP] == sorted((v for _, v in CH.SHAP), reverse=True)
+    from src.models.features import FINAL_COLUMNS
+    assert all(f in FINAL_COLUMNS for f, _ in CH.SHAP)
+
+
+def test_site_shows_the_shap_shares_in_every_language():
+    for lang in ("fa", "en", "ar"):
+        html = doc(f"site/{lang}/results.html")
+        for _, share in CH.SHAP:
+            assert f">{share:.1f}%<" in html, (lang, share)
