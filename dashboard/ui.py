@@ -36,7 +36,7 @@ from pathlib import Path
 import streamlit as st
 from streamlit.runtime.scriptrunner_utils.script_run_context import get_script_run_ctx
 
-from dashboard.brand import GLOSSARY, PALETTE, STATUSES, TEXT_PAIRS, css_vars, isolate_numbers  # noqa: F401  (re-exported)
+from dashboard.brand import GLOSSARY, PALETTE, STATUSES, TEXT_PAIRS, chart_css, css_vars, isolate_numbers  # noqa: F401  (re-exported)
 
 LANGS = ("fa", "en", "ar")
 LANG_LABELS = {"fa": "فارسی", "en": "English", "ar": "العربية"}
@@ -45,7 +45,7 @@ THEMES = ("system", "light", "dark")
 THEME_STORAGE_VALUE = {"system": "System", "light": "Light", "dark": "Dark"}
 THEME_STORAGE_KEY_PREFIX = "stActiveTheme-"
 THEME_STORAGE_VERSION = 2
-PAGES = ("queue", "whatif", "fairness", "monitoring")
+PAGES = ("overview", "queue", "whatif", "fairness", "monitoring")
 I18N_DIR = Path(__file__).resolve().parent / "i18n"
 MASKED_FEATURES = ("age_band", "urban")          # D5: values never shown
 
@@ -83,7 +83,7 @@ def theme_choice() -> str:
 
 
 def page() -> str:
-    return _param("page", PAGES, "queue")
+    return _param("page", PAGES, "overview")
 
 
 def t(key: str, **kw) -> str:
@@ -202,7 +202,7 @@ header[data-testid="stHeader"] {{ display: none; }}
 .fi-card .fi-help {{ cursor: help; font-size: {small}; color: var(--fi-muted); margin-inline-start: .35rem; }}
 .fi-card .fi-asof {{ font-size: {small}; color: var(--fi-muted); margin-top: .35rem; }}
 .fi-chip {{ display: inline-block; border-radius: 999px; padding: .1rem .6rem; font-size: {small}; font-weight: 600;
-            margin-top: .35rem; color: var(--fi-on-status); }}
+            margin-top: .35rem; color: var(--fi-on-status); white-space: nowrap; }}
 .fi-chip-ok {{ background: var(--fi-ok); }}
 .fi-chip-warning {{ background: var(--fi-warning); }}
 .fi-chip-alarm {{ background: var(--fi-alarm); }}
@@ -216,6 +216,25 @@ div[data-testid="stElementContainer"]:has([data-testid="stDataFrame"]) {{ margin
 [data-testid="stBaseButton-segmented_controlActive"] {{ background: var(--fi-primary) !important;
   color: var(--fi-on-primary) !important; border-color: var(--fi-primary) !important; }}
 [data-testid="stSliderThumbValue"] {{ color: inherit !important; }}
+/* Overview: KPI row, two-column grids, glass blocks, charts (src/showcase/svg.py) */
+.fi-kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: .4rem; }}
+.fi-glass.fi-kpi {{ padding: 14px 16px; margin-bottom: 0; }}
+.fi-kpi.fi-accent {{ border-top: 3px solid var(--fi-model); }}
+.fi-kpi-l {{ font-size: {small}; color: var(--fi-muted); }}
+.fi-kpi-v {{ font-size: 1.6rem; font-weight: 700; white-space: nowrap; margin: .3rem 0 .1rem; direction: ltr; text-align: {align};
+             unicode-bidi: plaintext; font-variant-numeric: tabular-nums; }}
+.fi-kpi-n {{ font-size: {small}; color: var(--fi-muted); }}
+.fi-h2 {{ font-size: 1.1rem; font-weight: 700; }}
+.fi-cap {{ font-size: {small}; color: var(--fi-muted); margin: .2rem 0 .8rem; }}
+.fi-note {{ margin-top: .6rem; padding: .6rem .8rem; border-radius: 12px; background: var(--fi-glass-strong);
+            font-size: {small}; color: var(--fi-muted); }}
+.fi-glass svg.chart {{ display: block; width: 100%; max-width: 980px; height: auto; margin-inline: auto;
+                     font-family: Lato, Vazirmatn, sans-serif; }}
+table.fi-cases {{ width: 100%; border-collapse: separate; border-spacing: 0 6px; }}
+table.fi-cases th {{ font-weight: 500; color: var(--fi-muted); text-align: {align}; padding: 4px 10px; font-size: {small}; border: 0; }}
+table.fi-cases td {{ padding: 10px; background: var(--fi-glass-strong); border: 0; }}
+.fi-ltr-cell {{ direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }}
+{chart_css("--fi-")}
 /* Persian: captions and widget labels at least 15 px */
 {"[data-testid='stCaptionContainer'], [data-testid='stWidgetLabel'] p {{ font-size: 15px !important; }}" if persian else ""}
 /* the English analyst note: its own left-to-right block */

@@ -90,3 +90,10 @@ KPIS = {
 F_VS_RULE = {"f": (0.855, 0.936, 0.826), "rule": (0.631, 0.835, 0.082)}
 F_VS_RULE_SOURCES = {"f": (MODEL_RESULTS, "| **F, by probability (primary)** | **10.5** | **800** | **0.855** | **0.936** | **0.826** |"),
                      "rule": (MODEL_RESULTS, "| Rule | 77.9 | 591 | 0.631 | 0.835 | 0.082 |")}
+F_VS_RULE_ALERTS_PER_DAY = {"f": "10.5", "rule": "77.9"}          # same rows of §12a
+RULE_AMOUNT_TEXT = ("136.33", PHASE8_RESULTS, "| R2a split < $136.33 |")
+SMALL_SPLIT_TEXT = ("50", PHASE8_RESULTS, "| R2b split < $50 |")
+CASE_A_RATIO = ("38.7", MODEL_RESULTS, "amount, 38.7× the card's median, night")
+CASE_CATEGORIES = {"b": "grocery_net", "d": "grocery_pos"}         # §10 table, cases b and d
+CASE_RANK_OF = ("228,187", MODEL_RESULTS, "| Case | Amount, time | Rank (of 228,187) | What drove the score |")
+TEST_DAYS = ("92", MODEL_RESULTS, "The test period (2020-10-01 to 2020-12-31, 92 days)")

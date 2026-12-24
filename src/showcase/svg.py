@@ -23,12 +23,26 @@ def _svg(height: int, title: str, body: list[str]) -> str:
             f"<title>{escape(title)}</title>" + "".join(body) + "</svg>")
 
 
-def _legend(y, items) -> list[str]:
-    out, x = [], LABEL_W
+def _legend_rows(items, start=LABEL_W) -> list[list[tuple[str, str, float]]]:
+    """Legend items laid out left to right, wrapping to a new row when the next would overflow."""
+    rows, x = [[]], start
     for name, cls in items:
-        out.append(f'<rect x="{x}" y="{y - 10}" width="12" height="12" rx="2" class="{cls}"/>')
-        out.append(_text(x + 18, y, name, size=12))
-        x += 30 + 7.5 * len(name)
+        w = 30 + 7.5 * len(name)
+        if rows[-1] and x + w > WIDTH - 10:
+            rows.append([])
+            x = start
+        rows[-1].append((name, cls, x))
+        x += w
+    return rows
+
+
+def _legend(y, items) -> list[str]:
+    out = []
+    for r, row in enumerate(_legend_rows(items)):
+        for name, cls, x in row:
+            yy = y + 20 * r
+            out.append(f'<rect x="{x}" y="{yy - 10}" width="12" height="12" rx="2" class="{cls}"/>')
+            out.append(_text(x + 18, yy, name, size=12))
     return out
 
 
@@ -40,7 +54,8 @@ def hbars(title: str, rows: list[tuple[str, list[float]]], series: list[tuple[st
     group_h = len(series) * bar_h + gap
     top = 10
     plot_w = WIDTH - LABEL_W - RIGHT_PAD
-    height = top + len(rows) * group_h + 60
+    extra = 20 * (len(_legend_rows(series)) - 1) if len(series) > 1 else 0
+    height = top + len(rows) * group_h + 60 + extra
     x = lambda v: LABEL_W + plot_w * v / x_max  # noqa: E731
     body = []
     for t in ticks:
@@ -56,7 +71,7 @@ def hbars(title: str, rows: list[tuple[str, list[float]]], series: list[tuple[st
                         f'rx="3" class="{cls}"/>')
             body.append(_text(x(v) + 6, y + bar_h - 4, fmt(v), "c-text", "start", 11))
     if len(series) > 1:
-        body += _legend(height - 14, series)
+        body += _legend(height - 14 - extra, series)
     return _svg(height, title, body)
 
 

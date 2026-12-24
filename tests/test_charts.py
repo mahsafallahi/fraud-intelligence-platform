@@ -145,3 +145,43 @@ def test_site_shows_the_shap_shares_in_every_language():
         html = doc(f"site/{lang}/results.html")
         for _, share in CH.SHAP:
             assert f">{share:.1f}%<" in html, (lang, share)
+
+
+# ---------------------------------------------------------------- dashboard Overview page
+@pytest.fixture(scope="module")
+def overview_text():
+    from streamlit.testing.v1 import AppTest
+    from streamlit.testing.v1 import app_test as st_app_test
+    out = {}
+    for lang in ("fa", "en", "ar"):
+        at = AppTest.from_file(str(PROJECT_ROOT / "dashboard" / "app.py"), default_timeout=120)
+        at.query_params["lang"], at.query_params["page"] = lang, "overview"
+        at.run()
+        assert not at.exception, [e.value for e in at.exception]
+        out[lang] = "".join(str(m.value) for m in at.markdown)
+    yield out
+    st_app_test.TMP_DIR.cleanup()
+
+
+def test_overview_shows_every_number_from_its_source(overview_text):
+    c = CH.confusion()
+    numbers = [v[0] for v in CH.KPIS.values()]
+    numbers += [f"{c[k]:,}" for k in ("tp", "fn", "fp", "tn", "alerts")] + [f"{c['f1']:.3f}"]
+    numbers += [f"{100 * v:.1f}%" for v in CH.F_VS_RULE["f"] + CH.F_VS_RULE["rule"]]
+    numbers += [f"{v:.1f}%" for _, v in CH.SHAP] + [f"\u2212{d:.3f}" for _, d, _ in CH.REDTEAM_DROPS]
+    numbers += [x for case in CH.CASES for x in case[1:4]] + [CH.CASE_A_RATIO[0], CH.RULE_AMOUNT_TEXT[0], CH.CASE_RANK_OF[0]]
+    for lang, text in overview_text.items():
+        missing = [n for n in numbers if n not in text]
+        assert not missing, (lang, missing)
+
+
+def test_overview_sources_and_red_only_for_fraud(overview_text):
+    for t in (CH.RULE_AMOUNT_TEXT, CH.SMALL_SPLIT_TEXT, CH.CASE_A_RATIO, CH.CASE_RANK_OF, CH.TEST_DAYS, CH.REDTEAM_BASE[1:]):
+        assert t[-1] in doc(t[-2]), t
+    for key, (_, path, literal) in CH.KPIS.items():
+        assert literal in doc(path), key
+    for key, (path, literal) in CH.F_VS_RULE_SOURCES.items():
+        assert literal in doc(path) and all(f"{v:.3f}" in literal for v in CH.F_VS_RULE[key]), key
+    for lang, text in overview_text.items():
+        assert text.count('class="c-fraud"') == len(CH.REDTEAM_DROPS), lang      # the attacks
+        assert text.count('class="c-num-fraud"') == 1 and "fi-chip-fraud" in text, lang     # missed fraud

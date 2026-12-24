@@ -22,5 +22,12 @@
  "monitoring.workload_chart": "daily champion alerts; dashed line: capacity 12",
  "monitoring.rule": "Promotion rule: recall-diff and dollar-recall-diff 95% lower bounds >= -0.03; mean alerts/day <= 12; gender recall gap growth (point) <= 0.05",
  "monitoring.alarms": "one row per signal and variable: consecutive days merged",
- "note.pregenerated": "Phase 7 deterministic baseline, replay week {week}, model {model}, index {index}, generated {date}"
+ "note.pregenerated": "Phase 7 deterministic baseline, replay week {week}, model {model}, index {index}, generated {date}",
+ "overview.kpi": "test quarter 2020-10-01..2020-12-31, model F at the frozen threshold; docs/model_results.md §12, §12a",
+ "overview.vs": "recall, dollar recall and precision at thresholds frozen on validation; docs/model_results.md §12a",
+ "overview.cm": "confusion matrix derived from published counts (docs/api_design.md §2, docs/model_results.md §12, §12a)",
+ "overview.cm.f1": "F1",
+ "overview.shap": "global SHAP: share of mean |SHAP|, 228,187 validation rows; docs/model_results.md §10",
+ "overview.rt": "recall drop per original fraud transaction, frozen threshold; docs/phase8_results.md §5",
+ "overview.cases": "local SHAP cases, validation; docs/model_results.md §10"
 }

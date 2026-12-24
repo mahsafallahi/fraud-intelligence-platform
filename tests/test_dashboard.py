@@ -275,7 +275,7 @@ def test_every_page_renders_in_every_theme(at_env, theme, page):
 def test_default_is_persian_and_system_theme(at_env):
     at = run_app()
     assert not at.exception
-    assert at.title[0].value == ui.strings("fa")["nav.queue"]
+    assert at.title[0].value == ui.strings("fa")["nav.overview"]          # Overview is the first page
     assert "stActiveTheme-" not in "".join(str(h.proto.body) for h in at.get("html"))  # no forced theme
 
 
@@ -284,6 +284,9 @@ def test_missing_data_shows_a_message_not_an_error(tmp_path, monkeypatch):
     for page in ui.PAGES:
         at = run_app(lang="en", page=page)
         assert not at.exception
+        if page == "overview":          # built only from committed published numbers: needs no local data
+            assert not any("not available yet" in i.value for i in at.info)
+            continue
         assert any("not available yet" in i.value for i in at.info), page
 
 
