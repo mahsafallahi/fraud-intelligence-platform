@@ -1,0 +1,36 @@
+table threshold_curve_validation
+	lineageTag: d8bde843-1cf4-5d47-a1fc-ddc7657742a5
+
+	column alerts_per_day
+		dataType: double
+		lineageTag: f1b44908-5904-51a3-82a2-c764d57a6e22
+		summarizeBy: none
+		sourceColumn: alerts_per_day
+
+	column recall
+		dataType: double
+		lineageTag: 81cfd2fc-c9bb-5361-a779-e5a8564f621c
+		summarizeBy: none
+		sourceColumn: recall
+		formatString: 0.0%
+
+	column dollar_recall
+		dataType: double
+		lineageTag: 474c348e-07a6-54ab-a41d-5cd22ccbf66b
+		summarizeBy: none
+		sourceColumn: dollar_recall
+		formatString: 0.0%
+
+	column is_frozen_threshold
+		dataType: boolean
+		lineageTag: 48b5fe92-b2ac-5fc5-af94-b966820b17a7
+		summarizeBy: none
+		sourceColumn: is_frozen_threshold
+
+	partition threshold_curve_validation = m
+		mode: import
+		source =
+				let
+				Source = #table(type table [alerts_per_day = type number, recall = type number, dollar_recall = type number, is_frozen_threshold = type logical], {{2.0, 0.1736, 0.1881, false}, {3.0, 0.2605, 0.2867, false}, {4.0, 0.3473, 0.3758, false}, {5.0, 0.4341, 0.4723, false}, {6.0, 0.5209, 0.573, false}, {7.0, 0.6057, 0.6836, false}, {8.0, 0.6834, 0.784, false}, {9.0, 0.7477, 0.8539, false}, {10.0, 0.7957, 0.8999, false}, {11.0, 0.8294, 0.9235, false}, {11.7647, 0.8478, 0.9382, true}, {12.0, 0.8519, 0.9408, false}, {13.0, 0.8754, 0.9537, false}, {14.0, 0.8989, 0.9633, false}, {16.0, 0.9132, 0.972, false}, {18.0, 0.9254, 0.9799, false}, {20.0, 0.9387, 0.9852, false}, {25.0, 0.9499, 0.9878, false}, {30.0, 0.9591, 0.99, false}, {35.0, 0.9694, 0.9946, false}, {40.0, 0.9745, 0.9949, false}})
+				in
+				Source

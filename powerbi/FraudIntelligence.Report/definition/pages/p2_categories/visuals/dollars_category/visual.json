@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
   "name": "dollars_category",
   "position": {
-    "x": 780,
-    "y": 340,
+    "x": 856,
+    "y": 328,
     "z": 0,
-    "width": 480,
-    "height": 300
+    "width": 400,
+    "height": 304
   },
   "visual": {
     "visualType": "tableEx",
@@ -89,6 +89,26 @@
               "expr": {
                 "Literal": {
                   "Value": "'Fraud and fraud dollars by category'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Counts, dollars and rate'"
                 }
               }
             }

@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
   "name": "transactions",
   "position": {
-    "x": 20,
-    "y": 20,
+    "x": 24,
+    "y": 24,
     "z": 0,
-    "width": 620,
-    "height": 300
+    "width": 608,
+    "height": 304
   },
   "visual": {
     "visualType": "lineChart",
@@ -82,7 +82,27 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Transactions by month, coloured by period'"
+                  "Value": "'Transactions by month'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Coloured by period'"
                 }
               }
             }

@@ -89,6 +89,34 @@ table fact_transactions
 		formatString: 0.0
 		lineageTag: 19ca1d19-812a-52a9-a890-2026ac32e1ab
 
+	measure 'Transactions (test)' = CALCULATE ( [Transactions], fact_transactions[is_test_quarter] = TRUE () )
+		formatString: #,0
+		lineageTag: 305be3f7-5c04-5ea2-9b29-420370fc5606
+
+	measure 'Fraud (test)' = CALCULATE ( [Fraud], fact_transactions[is_test_quarter] = TRUE () )
+		formatString: #,0
+		lineageTag: 3983c464-60bf-5869-91d2-428b98c6b2a0
+
+	measure 'Fraud rate (test)' = DIVIDE ( [Fraud (test)], [Transactions (test)] )
+		formatString: 0.00%
+		lineageTag: 9003d301-d77b-5eee-b303-e2af586070c4
+
+	measure 'Fraud dollars (test)' = CALCULATE ( [Fraud dollars], fact_transactions[is_test_quarter] = TRUE () )
+		formatString: $#,0
+		lineageTag: 941d1c0e-c3ed-541a-b256-eef6f136a052
+
+	measure 'Alerts per day F (test)' = CALCULATE ( [Alerts per day F], fact_transactions[is_test_quarter] = TRUE () )
+		formatString: 0.0
+		lineageTag: e227652d-e326-5a91-82c4-1453a04816d5
+
+	measure 'Recall F (test)' = CALCULATE ( [Recall F], fact_transactions[is_test_quarter] = TRUE () )
+		formatString: 0.0%
+		lineageTag: 7d55db45-11df-5f0d-ad42-8ee1cb6d4d38
+
+	measure 'Precision F (test)' = CALCULATE ( [Precision F], fact_transactions[is_test_quarter] = TRUE () )
+		formatString: 0.0%
+		lineageTag: e88ae923-fd62-5684-b087-387472baf6c6
+
 	column trans_num
 		dataType: string
 		lineageTag: 93d68373-1be2-5512-a336-e875ae3f44ae

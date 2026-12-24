@@ -10,3 +10,5 @@ ref table dim_merchant
 ref table dim_date
 ref table dim_location
 ref table state_risk
+ref table threshold_curve_validation
+ref table confusion_published

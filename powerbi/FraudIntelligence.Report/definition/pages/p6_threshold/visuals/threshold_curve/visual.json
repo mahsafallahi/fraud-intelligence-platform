@@ -1,0 +1,110 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
+  "name": "threshold_curve",
+  "position": {
+    "x": 24,
+    "y": 24,
+    "z": 0,
+    "width": 712,
+    "height": 608
+  },
+  "visual": {
+    "visualType": "lineChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "threshold_curve_validation"
+                    }
+                  },
+                  "Property": "alerts_per_day"
+                }
+              },
+              "queryRef": "threshold_curve_validation.alerts_per_day",
+              "nativeQueryRef": "alerts_per_day"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "threshold_curve_validation"
+                    }
+                  },
+                  "Property": "recall"
+                }
+              },
+              "queryRef": "threshold_curve_validation.recall",
+              "nativeQueryRef": "recall"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "threshold_curve_validation"
+                    }
+                  },
+                  "Property": "dollar_recall"
+                }
+              },
+              "queryRef": "threshold_curve_validation.dollar_recall",
+              "nativeQueryRef": "dollar_recall"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Threshold curve (validation only)'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Recall and dollar recall vs alerts per day; frozen threshold: 1,000 alerts, recall 0.848'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

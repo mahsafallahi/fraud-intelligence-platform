@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
   "name": "fraud_rate",
   "position": {
-    "x": 660,
-    "y": 20,
+    "x": 648,
+    "y": 24,
     "z": 0,
-    "width": 600,
-    "height": 300
+    "width": 608,
+    "height": 304
   },
   "visual": {
     "visualType": "lineChart",
@@ -30,24 +30,6 @@
             }
           ]
         },
-        "Series": {
-          "projections": [
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "fact_transactions"
-                    }
-                  },
-                  "Property": "period"
-                }
-              },
-              "queryRef": "fact_transactions.period",
-              "nativeQueryRef": "period"
-            }
-          ]
-        },
         "Y": {
           "projections": [
             {
@@ -68,6 +50,25 @@
         }
       }
     },
+    "objects": {
+      "dataPoint": [
+        {
+          "properties": {
+            "fill": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#B21E35'"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
     "visualContainerObjects": {
       "title": [
         {
@@ -83,6 +84,26 @@
               "expr": {
                 "Literal": {
                   "Value": "'Fraud rate by month'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'All periods; the test quarter is the last three months'"
                 }
               }
             }

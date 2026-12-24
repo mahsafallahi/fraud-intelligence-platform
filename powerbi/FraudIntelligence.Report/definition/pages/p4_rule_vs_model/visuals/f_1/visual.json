@@ -2,10 +2,10 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
   "name": "f_1",
   "position": {
-    "x": 230,
-    "y": 20,
+    "x": 336,
+    "y": 24,
     "z": 0,
-    "width": 200,
+    "width": 296,
     "height": 120
   },
   "visual": {
@@ -47,6 +47,26 @@
               "expr": {
                 "Literal": {
                   "Value": "'Recall, model F'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Choose a period'"
                 }
               }
             }

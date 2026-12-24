@@ -1,0 +1,114 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
+  "name": "confusion",
+  "position": {
+    "x": 752,
+    "y": 24,
+    "z": 0,
+    "width": 504,
+    "height": 296
+  },
+  "visual": {
+    "visualType": "pivotTable",
+    "query": {
+      "queryState": {
+        "Rows": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "confusion_published"
+                    }
+                  },
+                  "Property": "actual"
+                }
+              },
+              "queryRef": "confusion_published.actual",
+              "nativeQueryRef": "actual"
+            }
+          ]
+        },
+        "Columns": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "confusion_published"
+                    }
+                  },
+                  "Property": "predicted"
+                }
+              },
+              "queryRef": "confusion_published.predicted",
+              "nativeQueryRef": "predicted"
+            }
+          ]
+        },
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "confusion_published"
+                    }
+                  },
+                  "Property": "transactions"
+                }
+              },
+              "queryRef": "confusion_published.transactions",
+              "nativeQueryRef": "transactions"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Confusion matrix (test quarter)'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Derived from published counts, not a new evaluation'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

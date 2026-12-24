@@ -1,6 +1,8 @@
 """The Power BI Project (PBIP) as text: generated = committed, every field a visual uses exists in
-the model, the model matches the export, the amount bands equal the Q06 reference, five pages,
-the built-in Shape Map only, the test quarter marked, no personal columns, no data committed.
+the model, the model matches the export, the amount bands equal the Q06 reference, seven pages,
+the built-in Shape Map only, the test quarter marked, no personal columns, no data committed;
+Phase 9 D5: the grid, titles and subtitles, the glass theme from theme.json, the background
+image, and every number a page must show equal to its source.
 Power BI Desktop was not available, so the project itself was never opened (docs/powerbi_report.md)."""
 
 import json
@@ -20,9 +22,13 @@ FILES = pbip.project_files()
 
 
 def test_committed_project_equals_the_generator():
+    binary = pbip.binary_files()
     committed = {p.relative_to(OUT).as_posix(): p.read_text(encoding="utf-8").replace("\r\n", "\n")
-                 for p in OUT.rglob("*") if p.is_file() and ".pbi" not in p.parts}
+                 for p in OUT.rglob("*") if p.is_file() and ".pbi" not in p.parts
+                 and p.relative_to(OUT).as_posix() not in binary}
     assert set(committed) == set(FILES), sorted(set(committed) ^ set(FILES))
+    for rel, data in binary.items():
+        assert (OUT / rel).read_bytes() == data, f"run scripts/build_powerbi_project.py: {rel}"
     stale = [k for k in FILES if committed[k] != FILES[k]]
     assert not stale, f"run scripts/build_powerbi_project.py: {stale[:5]}"
 
@@ -37,6 +43,8 @@ def model_fields() -> dict[str, set]:
     fields = {t: set(c) | set(pbip.DERIVED.get(t, {})) for t, c in pbip.EXPORT.items()}
     for t, ms in pbip.MEASURES.items():
         fields[t] |= {m for m, _, _ in ms}
+    for t, (cols, _) in pbip.static_tables().items():
+        fields[t] = set(cols)
     return fields
 
 
@@ -87,9 +95,13 @@ def test_amount_bands_equal_the_q06_reference():
     assert [m_band(a) for a in amounts] == amount_band(amounts).tolist()
 
 
-def test_five_pages_shape_map_and_no_online_map():
+PAGES = ["p0_overview", "p1_monthly", "p2_categories", "p3_hour_amount", "p4_rule_vs_model", "p5_state_map",
+         "p6_threshold"]
+
+
+def test_seven_pages_shape_map_and_no_online_map():
     pages = json.loads(FILES[f"{pbip.NAME}.Report/definition/pages/pages.json"])["pageOrder"]
-    assert pages == ["p1_monthly", "p2_categories", "p3_hour_amount", "p4_rule_vs_model", "p5_state_map"]
+    assert pages == PAGES
     types = {v["visual"]["visualType"] for v in visuals()}
     assert "shapeMap" in types and not types & pbip.ONLINE_MAP_VISUALS
     tmdl = FILES[f"{pbip.NAME}.SemanticModel/definition/tables/state_risk.tmdl"]
@@ -98,11 +110,11 @@ def test_five_pages_shape_map_and_no_online_map():
 
 
 def test_every_page_marks_the_test_quarter():
-    for page in ("p1_monthly", "p2_categories", "p3_hour_amount", "p4_rule_vs_model", "p5_state_map"):
+    for page in PAGES:
         vs = [json.loads(v) for k, v in FILES.items() if f"/pages/{page}/visuals/" in k]
         text = json.dumps(vs)
         assert TEST_NOTE in text, page
-        if page != "p5_state_map":                 # the map covers all periods and says so
+        if page not in ("p5_state_map", "p6_threshold"):   # all periods / validation curve + published matrix, said in the note
             assert '"Property": "period"' in text, page
 
 
@@ -134,3 +146,105 @@ def test_export_schema_matches_the_parquet_files():
         assert list(schema.names) == list(cols), table
         for name, kind in cols.items():
             assert str(schema.field(name).type) in kinds[kind], (table, name, schema.field(name).type)
+
+
+# ---------------------------------------------------------------- Phase 9 D5: redesign
+EXPECTED_VISUALS = {
+    "p0_overview": {"kpi_0", "kpi_1", "kpi_2", "kpi_3", "kpi_4", "kpi_5", "kpi_6", "f_vs_rule", "note"},
+    "p1_monthly": {"transactions", "fraud_rate", "fraud_dollars", "note"},
+    "p2_categories": {"period", "by_category", "by_channel", "dollars_category", "note"},
+    "p3_hour_amount": {"period", "hour_amount", "note"},
+    "p4_rule_vs_model": {"period", "f_0", "f_1", "f_2", "rule_0", "rule_1", "rule_2", "by_period", "note"},
+    "p5_state_map": {"map", "states", "note"},
+    "p6_threshold": {"threshold_curve", "confusion", "confusion_note", "note"},
+}
+
+
+def page_visuals(page):
+    return {k.split("/visuals/")[1].split("/")[0]: json.loads(v) for k, v in FILES.items() if f"/pages/{page}/visuals/" in k}
+
+
+def test_every_page_has_its_visuals_and_the_background_image():
+    for page, names in EXPECTED_VISUALS.items():
+        assert set(page_visuals(page)) == names, page
+        pj = json.loads(FILES[f"{pbip.NAME}.Report/definition/pages/{page}/page.json"])
+        assert pbip.BACKGROUND in json.dumps(pj["objects"]["background"]), page
+    report = json.loads(FILES[f"{pbip.NAME}.Report/definition/report.json"])
+    items = {i["name"]: i["type"] for i in report["resourcePackages"][0]["items"]}
+    assert items == {"VelvetRouge.json": "CustomTheme", pbip.BACKGROUND: "Image"}
+    png = pbip.binary_files()[f"{pbip.NAME}.Report/StaticResources/RegisteredResources/{pbip.BACKGROUND}"]
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    from PIL import Image
+    import io
+    assert Image.open(io.BytesIO(png)).size == (1280, 720)
+
+
+def test_every_visual_has_a_title_and_a_subtitle_and_sits_on_the_grid():
+    xs = {round(pbip.MARGIN + c * (pbip.COL_W + pbip.GUTTER)) for c in range(pbip.COLS)}
+    for v in visuals():
+        vc = v["visual"]["visualContainerObjects"]
+        title = vc["title"][0]["properties"]["text"]["expr"]["Literal"]["Value"]
+        sub = vc["subTitle"][0]["properties"]["text"]["expr"]["Literal"]["Value"]
+        assert len(title) > 2 and len(sub) > 2, v["name"]
+        pos = v["position"]
+        assert pos["x"] in xs and pos["y"] % 8 == 0 and pos["height"] % 8 == 0, (v["name"], pos)
+        assert pos["x"] + pos["width"] <= pbip.PAGE_W - pbip.MARGIN and pos["y"] + pos["height"] <= pbip.PAGE_H - pbip.MARGIN
+
+
+def test_theme_colours_equal_theme_json_and_glass_containers():
+    from dashboard.brand import PALETTE, THEME
+    light = json.loads(FILES[f"{pbip.NAME}.Report/StaticResources/RegisteredResources/VelvetRouge.json"])
+    dark = json.loads(FILES["themes/VelvetRougeDark.json"])
+    for th, mode in ((light, "light"), (dark, "dark")):
+        p, t = PALETTE[mode], THEME[mode]
+        assert th["background"] == t["page"] and th["foreground"] == t["text"]
+        assert th["dataColors"][:4] == [t["model"], t["rule"], t["highlight"], t["success"]]
+        assert t["fraud"] not in th["dataColors"] and p["fraud"] not in json.dumps(th)     # red never a series colour
+        glass = th["visualStyles"]["*"]["*"]
+        assert glass["background"][0]["color"]["solid"]["color"] == t["card"]
+        assert 25 <= glass["background"][0]["transparency"] <= 30
+        assert glass["border"][0]["radius"] > 0 and glass["dropShadow"][0]["show"] is True
+
+
+def test_fraud_colour_only_on_fraud_visuals():
+    from dashboard.brand import PALETTE
+    red = PALETTE["light"]["fraud"]
+    for v in visuals():
+        if red in json.dumps(v):
+            title = v["visual"]["visualContainerObjects"]["title"][0]["properties"]["text"]["expr"]["Literal"]["Value"]
+            assert "Fraud" in title, title
+
+
+def test_overview_kpis_and_page6_numbers_equal_their_sources():
+    from src.showcase import charts as CH
+    for m, label, shown, path, literal in pbip.OVERVIEW_KPIS:
+        if path.startswith("docs/"):
+            assert literal in (PROJECT_ROOT / path).read_text(encoding="utf-8"), m
+        assert m in {x for x, _, _ in pbip.MEASURES["fact_transactions"]}
+    c = CH.confusion()
+    rows = {(a, p): n for a, _, p, _, n in pbip.static_tables()["confusion_published"][1]}
+    assert rows == {("Actual fraud", "Alerted"): c["tp"], ("Actual fraud", "Not alerted"): c["fn"],
+                    ("Legitimate", "Alerted"): c["fp"], ("Legitimate", "Not alerted"): c["tn"]}
+    curve = pbip.static_tables()["threshold_curve_validation"][1]
+    frozen = [r for r in curve if r[3]]
+    f = CH.threshold_curve()["frozen"]
+    assert frozen == [(f["alerts_per_day"], f["recall"], f["dollar_recall"], True)] and len(curve) == 21
+    p6 = json.dumps(page_visuals("p6_threshold"))
+    for s_ in (f"{c['tp']}", f"{c['fn']}", f"{c['fp']}", f"{c['tn']:,}", f"{c['precision']:.3f}", f"{c['recall']:.3f}",
+               f"{c['f1']:.3f}", f"{f['alerts']:,} alerts", f"recall {f['recall']:.3f}"):
+        assert s_ in p6, s_
+
+
+@pytest.mark.gold
+def test_overview_kpis_equal_reference_numbers():
+    """Compares with the export's committed-style summary only; no test-quarter row is read or counted
+    here (the alert-based KPIs are checked against the published documents above)."""
+    path = PROJECT_ROOT / "data" / "powerbi" / "all" / "reference_numbers.json"
+    if not path.is_file():
+        pytest.skip("gold: run scripts/export_powerbi.py --scope all")
+    refs = json.loads(path.read_text(encoding="utf-8"))["page1_by_period"]["test"]
+    shown = {m: v for m, _, v, _, _ in pbip.OVERVIEW_KPIS}
+    assert shown["Transactions (test)"] == f"{refs['transactions']:,}"
+    assert shown["Fraud (test)"] == f"{refs['fraud']:,}"
+    assert shown["Fraud dollars (test)"] == f"${refs['fraud_usd']:,.0f}"
+    assert shown["Fraud rate (test)"] == f"{100 * refs['fraud'] / refs['transactions']:.2f}%"

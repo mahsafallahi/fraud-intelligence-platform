@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
   "name": "map",
   "position": {
-    "x": 20,
-    "y": 20,
+    "x": 24,
+    "y": 24,
     "z": 0,
-    "width": 760,
-    "height": 620
+    "width": 712,
+    "height": 608
   },
   "visual": {
     "visualType": "shapeMap",
@@ -110,6 +110,25 @@
         }
       }
     },
+    "objects": {
+      "dataPoint": [
+        {
+          "properties": {
+            "defaultColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#80807B'"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
     "visualContainerObjects": {
       "title": [
         {
@@ -124,7 +143,27 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Fraud rate by state (grey = too few to judge); all periods incl. the test quarter'"
+                  "Value": "'Fraud rate by state'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Grey = too few to judge; all periods incl. the test quarter'"
                 }
               }
             }

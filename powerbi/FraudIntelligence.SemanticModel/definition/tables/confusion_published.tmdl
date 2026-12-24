@@ -1,0 +1,43 @@
+table confusion_published
+	lineageTag: e311bb38-a569-50ed-bab6-2e26c74e2abf
+
+	column actual
+		dataType: string
+		lineageTag: 566af8eb-090b-5e6e-ba3b-45bb088f9168
+		summarizeBy: none
+		sourceColumn: actual
+		sortByColumn: actual_order
+
+	column actual_order
+		dataType: int64
+		lineageTag: e6ccc136-0e71-5390-849e-813244089a58
+		summarizeBy: none
+		sourceColumn: actual_order
+
+	column predicted
+		dataType: string
+		lineageTag: 6007c5bc-fdfa-5d85-b20b-9ba069907772
+		summarizeBy: none
+		sourceColumn: predicted
+		sortByColumn: predicted_order
+
+	column predicted_order
+		dataType: int64
+		lineageTag: 7220ec70-97b5-598a-8a97-1fb1a2b024bd
+		summarizeBy: none
+		sourceColumn: predicted_order
+
+	column transactions
+		dataType: int64
+		lineageTag: 5a18e72d-1a3e-5750-aa43-a420f6613b12
+		summarizeBy: none
+		sourceColumn: transactions
+		formatString: #,0
+
+	partition confusion_published = m
+		mode: import
+		source =
+				let
+				Source = #table(type table [actual = type text, actual_order = Int64.Type, predicted = type text, predicted_order = Int64.Type, transactions = Int64.Type], {{"Actual fraud", 1, "Alerted", 1, 800}, {"Actual fraud", 1, "Not alerted", 2, 136}, {"Legitimate", 2, "Alerted", 1, 169}, {"Legitimate", 2, "Not alerted", 2, 280416}})
+				in
+				Source

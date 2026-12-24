@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
   "name": "note",
   "position": {
-    "x": 20,
-    "y": 660,
+    "x": 24,
+    "y": 648,
     "z": 0,
-    "width": 1240,
-    "height": 50
+    "width": 1232,
+    "height": 48
   },
   "visual": {
     "visualType": "textbox",
@@ -23,6 +23,48 @@
                 ]
               }
             ]
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Note'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Where the numbers come from'"
+                }
+              }
+            }
           }
         }
       ]

@@ -1,11 +1,13 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.0.0/schema.json",
   "pageOrder": [
+    "p0_overview",
     "p1_monthly",
     "p2_categories",
     "p3_hour_amount",
     "p4_rule_vs_model",
-    "p5_state_map"
+    "p5_state_map",
+    "p6_threshold"
   ],
-  "activePageName": "p1_monthly"
+  "activePageName": "p0_overview"
 }

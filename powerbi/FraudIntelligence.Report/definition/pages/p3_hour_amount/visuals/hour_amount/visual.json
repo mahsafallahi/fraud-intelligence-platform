@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
   "name": "hour_amount",
   "position": {
-    "x": 260,
-    "y": 20,
+    "x": 336,
+    "y": 24,
     "z": 0,
-    "width": 1000,
-    "height": 620
+    "width": 920,
+    "height": 608
   },
   "visual": {
     "visualType": "pivotTable",
@@ -68,6 +68,74 @@
         }
       }
     },
+    "objects": {
+      "values": [
+        {
+          "properties": {
+            "backColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "FillRule": {
+                      "Input": {
+                        "Measure": {
+                          "Expression": {
+                            "SourceRef": {
+                              "Entity": "fact_transactions"
+                            }
+                          },
+                          "Property": "Fraud rate"
+                        }
+                      },
+                      "FillRule": {
+                        "linearGradient2": {
+                          "min": {
+                            "color": {
+                              "expr": {
+                                "Literal": {
+                                  "Value": "'#FAFAF7'"
+                                }
+                              }
+                            }
+                          },
+                          "max": {
+                            "color": {
+                              "expr": {
+                                "Literal": {
+                                  "Value": "'#B21E35'"
+                                }
+                              }
+                            }
+                          },
+                          "nullColoringStrategy": {
+                            "strategy": {
+                              "expr": {
+                                "Literal": {
+                                  "Value": "'asZero'"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 1
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
     "visualContainerObjects": {
       "title": [
         {
@@ -82,7 +150,27 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Fraud rate by hour x amount band (rule: hours 22-3 and amount above $136.33)'"
+                  "Value": "'Fraud rate by hour x amount band'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Heat map; the rule is hours 22-3 and amount above $136.33'"
                 }
               }
             }

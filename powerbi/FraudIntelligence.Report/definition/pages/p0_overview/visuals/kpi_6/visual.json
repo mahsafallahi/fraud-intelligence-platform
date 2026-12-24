@@ -1,11 +1,11 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
-  "name": "rule_3",
+  "name": "kpi_6",
   "position": {
-    "x": 650,
+    "x": 856,
     "y": 160,
     "z": 0,
-    "width": 200,
+    "width": 400,
     "height": 120
   },
   "visual": {
@@ -22,11 +22,11 @@
                       "Entity": "fact_transactions"
                     }
                   },
-                  "Property": "Precision rule"
+                  "Property": "Precision F (test)"
                 }
               },
-              "queryRef": "fact_transactions.Precision rule",
-              "nativeQueryRef": "Precision rule"
+              "queryRef": "fact_transactions.Precision F (test)",
+              "nativeQueryRef": "Precision F (test)"
             }
           ]
         }
@@ -46,7 +46,27 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Precision, rule'"
+                  "Value": "'Precision'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Test quarter, model F'"
                 }
               }
             }

@@ -16,6 +16,11 @@
           "name": "VelvetRouge.json",
           "path": "VelvetRouge.json",
           "type": "CustomTheme"
+        },
+        {
+          "name": "background_light.png",
+          "path": "background_light.png",
+          "type": "Image"
         }
       ]
     }

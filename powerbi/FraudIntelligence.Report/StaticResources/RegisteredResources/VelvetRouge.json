@@ -31,5 +31,93 @@
       "fontFace": "'Lato', 'Segoe UI'",
       "color": "#4A4A4A"
     }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [
+          {
+            "show": true,
+            "color": {
+              "solid": {
+                "color": "#FAFAF7"
+              }
+            },
+            "transparency": 28
+          }
+        ],
+        "border": [
+          {
+            "show": true,
+            "color": {
+              "solid": {
+                "color": "#FFFFFF"
+              }
+            },
+            "radius": 16
+          }
+        ],
+        "dropShadow": [
+          {
+            "show": true,
+            "color": {
+              "solid": {
+                "color": "#000000"
+              }
+            },
+            "transparency": 88,
+            "shadowBlur": 18,
+            "shadowDistance": 6,
+            "position": "Outer"
+          }
+        ],
+        "title": [
+          {
+            "show": true,
+            "fontFamily": "'Shazde-NoEn', 'Shazde', 'Segoe UI'",
+            "fontSize": 13,
+            "fontColor": {
+              "solid": {
+                "color": "#050505"
+              }
+            }
+          }
+        ],
+        "subTitle": [
+          {
+            "show": true,
+            "fontFamily": "'Lato', 'Segoe UI'",
+            "fontSize": 10,
+            "fontColor": {
+              "solid": {
+                "color": "#4A4A4A"
+              }
+            }
+          }
+        ],
+        "padding": [
+          {
+            "top": 12,
+            "bottom": 12,
+            "left": 14,
+            "right": 14
+          }
+        ]
+      }
+    },
+    "page": {
+      "*": {
+        "background": [
+          {
+            "color": {
+              "solid": {
+                "color": "#F2F2EE"
+              }
+            },
+            "transparency": 0
+          }
+        ]
+      }
+    }
   }
 }

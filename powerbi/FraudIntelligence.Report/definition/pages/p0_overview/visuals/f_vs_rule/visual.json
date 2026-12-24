@@ -1,0 +1,190 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
+  "name": "f_vs_rule",
+  "position": {
+    "x": 24,
+    "y": 296,
+    "z": 0,
+    "width": 1232,
+    "height": 336
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_transactions"
+                    }
+                  },
+                  "Property": "period"
+                }
+              },
+              "queryRef": "fact_transactions.period",
+              "nativeQueryRef": "period"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_transactions"
+                    }
+                  },
+                  "Property": "Recall F"
+                }
+              },
+              "queryRef": "fact_transactions.Recall F",
+              "nativeQueryRef": "Recall F"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_transactions"
+                    }
+                  },
+                  "Property": "Recall rule"
+                }
+              },
+              "queryRef": "fact_transactions.Recall rule",
+              "nativeQueryRef": "Recall rule"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_transactions"
+                    }
+                  },
+                  "Property": "Dollar recall F"
+                }
+              },
+              "queryRef": "fact_transactions.Dollar recall F",
+              "nativeQueryRef": "Dollar recall F"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_transactions"
+                    }
+                  },
+                  "Property": "Dollar recall rule"
+                }
+              },
+              "queryRef": "fact_transactions.Dollar recall rule",
+              "nativeQueryRef": "Dollar recall rule"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_transactions"
+                    }
+                  },
+                  "Property": "Precision F"
+                }
+              },
+              "queryRef": "fact_transactions.Precision F",
+              "nativeQueryRef": "Precision F"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_transactions"
+                    }
+                  },
+                  "Property": "Precision rule"
+                }
+              },
+              "queryRef": "fact_transactions.Precision rule",
+              "nativeQueryRef": "Precision rule"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_transactions"
+                    }
+                  },
+                  "Property": "Alerts per day F"
+                }
+              },
+              "queryRef": "fact_transactions.Alerts per day F",
+              "nativeQueryRef": "Alerts per day F"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "fact_transactions"
+                    }
+                  },
+                  "Property": "Alerts per day rule"
+                }
+              },
+              "queryRef": "fact_transactions.Alerts per day rule",
+              "nativeQueryRef": "Alerts per day rule"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Model F vs the night-and-amount rule'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Each at its own threshold frozen on validation'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

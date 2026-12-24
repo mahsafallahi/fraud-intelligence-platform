@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
   "name": "states",
   "position": {
-    "x": 800,
-    "y": 20,
+    "x": 752,
+    "y": 24,
     "z": 0,
-    "width": 460,
-    "height": 620
+    "width": 504,
+    "height": 608
   },
   "visual": {
     "visualType": "tableEx",
@@ -116,7 +116,27 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Card-cluster bootstrap 95% interval (500 draws); no interval when too few'"
+                  "Value": "'States with their intervals'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Card-cluster bootstrap 95% interval (500 draws)'"
                 }
               }
             }

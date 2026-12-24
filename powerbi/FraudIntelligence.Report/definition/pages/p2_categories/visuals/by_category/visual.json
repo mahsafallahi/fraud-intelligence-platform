@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
   "name": "by_category",
   "position": {
-    "x": 260,
-    "y": 20,
+    "x": 336,
+    "y": 24,
     "z": 0,
-    "width": 500,
-    "height": 620
+    "width": 504,
+    "height": 608
   },
   "visual": {
     "visualType": "clusteredBarChart",
@@ -50,6 +50,25 @@
         }
       }
     },
+    "objects": {
+      "dataPoint": [
+        {
+          "properties": {
+            "fill": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#B21E35'"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
     "visualContainerObjects": {
       "title": [
         {
@@ -65,6 +84,26 @@
               "expr": {
                 "Literal": {
                   "Value": "'Fraud rate by category'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Use the period slicer'"
                 }
               }
             }

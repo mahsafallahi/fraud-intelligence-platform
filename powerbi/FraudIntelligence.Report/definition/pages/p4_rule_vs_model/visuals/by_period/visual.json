@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.0.0/schema.json",
   "name": "by_period",
   "position": {
-    "x": 20,
-    "y": 300,
+    "x": 24,
+    "y": 296,
     "z": 0,
-    "width": 1240,
-    "height": 340
+    "width": 1232,
+    "height": 336
   },
   "visual": {
     "visualType": "tableEx",
@@ -158,7 +158,27 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Validation and test quarter: model F vs the night-and-amount rule (choose validation or test)'"
+                  "Value": "'Model F vs the night-and-amount rule'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Validation and test quarter'"
                 }
               }
             }
