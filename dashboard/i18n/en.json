@@ -269,5 +269,8 @@
  "overview.case.d": "amount, category {cat}, night",
  "overview.outcome.caught": "caught",
  "overview.outcome.missed": "missed",
- "overview.outcome.false_alarm": "false alert"
+ "overview.outcome.false_alarm": "false alert",
+ "customer.preview": "What the customer sees",
+ "customer.title": "Please confirm this payment",
+ "customer.body": "To keep your card safe, we have paused this payment for a quick check. Please confirm it in your banking app, or call the number on the back of your card. Once you have confirmed, you can try the payment again. Thank you for your patience."
 }

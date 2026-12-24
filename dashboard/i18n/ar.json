@@ -269,5 +269,8 @@
  "overview.case.d": "المبلغ، فئة {cat}، ليلًا",
  "overview.outcome.caught": "اكتُشف",
  "overview.outcome.missed": "فات",
- "overview.outcome.false_alarm": "تنبيه خاطئ"
+ "overview.outcome.false_alarm": "تنبيه خاطئ",
+ "customer.preview": "ما يراه العميل",
+ "customer.title": "يرجى تأكيد هذه الدفعة",
+ "customer.body": "حفاظًا على أمان بطاقتك، أوقفنا هذه الدفعة مؤقتًا لتحقق سريع. يرجى تأكيدها في تطبيق البنك، أو الاتصال بالرقم المدوّن على ظهر بطاقتك. بعد التأكيد يمكنك إعادة محاولة الدفع. شكرًا لصبرك."
 }

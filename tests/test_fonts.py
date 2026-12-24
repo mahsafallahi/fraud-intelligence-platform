@@ -21,7 +21,7 @@ NAME = re.compile("shazde", re.IGNORECASE)
 # the font notes, and this test.
 ALLOWED = {"dashboard/ui.py", "dashboard/static/fonts/SOURCES.md", "src/analyst/pbip.py",
            "powerbi/FraudIntelligence.Report/StaticResources/RegisteredResources/VelvetRouge.json",
-           "powerbi/FraudIntelligence.Report/StaticResources/RegisteredResources/VelvetRougeDark.json",
+           "powerbi/themes/VelvetRougeDark.json",
            "tests/test_fonts.py"}
 LRI, PDI = brand.LRI, brand.PDI
 

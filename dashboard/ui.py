@@ -234,6 +234,8 @@ table.fi-cases {{ width: 100%; border-collapse: separate; border-spacing: 0 6px;
 table.fi-cases th {{ font-weight: 500; color: var(--fi-muted); text-align: {align}; padding: 4px 10px; font-size: {small}; border: 0; }}
 table.fi-cases td {{ padding: 10px; background: var(--fi-glass-strong); border: 0; }}
 .fi-ltr-cell {{ direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }}
+.fi-customer-card {{ max-width: 440px; }}
+.fi-customer {{ border: 1px solid var(--fi-line); border-radius: 14px; padding: .8rem 1rem; background: var(--fi-glass-strong); }}
 {chart_css("--fi-")}
 /* Persian: captions and widget labels at least 15 px */
 {"[data-testid='stCaptionContainer'], [data-testid='stWidgetLabel'] p {{ font-size: 15px !important; }}" if persian else ""}

@@ -1,7 +1,8 @@
 """Overview page (Phase 9 D3): the test quarter at a glance, laid out like the design reference.
 
 KPI row, the fraud model vs the hand-made rule, the confusion matrix, global SHAP importance,
-the red-team recall drops and the four explained cases. Every number comes from
+the red-team recall drops, the four explained cases and a small preview of the customer step-up
+message (docs/customer_message.md). Every number comes from
 src/showcase/charts.py (each checked against its source document by tests/test_charts.py);
 this page reads no replay data, so it works before any local run. Charts are the same
 hand-written SVG as the static site (src/showcase/svg.py), coloured by the dashboard's CSS
@@ -106,6 +107,13 @@ def cases() -> str:
     return _glass(_head("cases", n=CH.CASE_RANK_OF[0]) + table)
 
 
+def customer_preview() -> str:
+    """The step-up message a held customer sees (docs/customer_message.md), shown small and marked."""
+    return _glass(f"<div class='fi-cap'>{html.escape(ui.t('customer.preview'))}</div>"
+                  f"<div class='fi-customer'><div class='fi-h2'>{html.escape(ui.t('customer.title'))}</div>"
+                  f"<div>{html.escape(ui.t('customer.body'))}</div></div>", "fi-glass fi-customer-card")
+
+
 def render() -> None:
     """KPI row, then one glass block per chart (full width, so chart text stays readable)."""
     ui.title("overview")
@@ -115,3 +123,4 @@ def render() -> None:
                         (redteam, "overview.rt"), (cases, "overview.cases")):
         st.markdown(block(), unsafe_allow_html=True)
         ui.tech_line(ui.tech(tech))
+    st.markdown(customer_preview(), unsafe_allow_html=True)
