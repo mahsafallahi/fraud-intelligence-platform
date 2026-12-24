@@ -1,0 +1,59 @@
+{
+  "name": "Phase 9 D7: does the delayed-recall alarm A5 catch the red-team attacks?",
+  "written": "2026-12-24",
+  "status": "exploratory and post hoc: the attacks' recall drops are known from Phase 8 (docs/phase8_results.md section 5); this measures WHEN and WHETHER the pre-registered monitoring alarm reacts, it is not a blind test",
+  "inherits": {
+    "file": "src/replay/preregistration.json",
+    "sha256_lf": "906c53b75765111ff80dd2f13cf71c88f4e7d82ec76a69411d2a5177960f40ca",
+    "used": ["champion", "replay window", "capacity_per_day", "alarms", "runs.primary.label_delay_days", "runs.sensitivity.label_delay_days"],
+    "changed": "nothing: no threshold, alarm rule, window, seed or bundle is changed"
+  },
+  "scenarios": ["control", "R1", "R2a", "R2b", "R3", "R4"],
+  "scenario_definitions": {
+    "control": "the unattacked test quarter",
+    "attacks": "the Phase 8 red-team transforms (src/redteam/attacks.py, seed 42, low-risk categories from training labels only) applied to all 936 test-quarter fraud transactions from 2020-10-01; raw fields perturbed, derived columns rebuilt by the serving resolver (src/redteam/snapshot.py), features rebuilt by the replay"
+  },
+  "setup": {
+    "champion": "model F only (bundle be26ca8810f6215e0b24875f80ed063287062e039c2222eda09be08bc426dae9)",
+    "retraining_and_promotion": "off (champion only), so monitoring is isolated",
+    "alert_rule": "probability_raw >= 0.2940968658100669 (frozen)",
+    "timestamps": "original (attacked timestamps as produced by the transform)",
+    "window": ["2020-10-01 00:00:00", "2020-12-31 23:59:59"],
+    "label_delays_days": {"primary": 14, "sensitivity": 30},
+    "sensitivity_rule": "the 30-day run is reported alongside and never replaces the 14-day run",
+    "control_expected_champion_alerts": 969
+  },
+  "identity_test_first": "zero perturbation: the snapshot copy must equal the serving snapshot and the 936 identity scores must equal the champion replay (as in Phase 8); if it fails, no attack scenario is run",
+  "speed": {
+    "mode": "batch (the replay engine's fast path)",
+    "proof_required_per_attack": "every transaction of the 94 target cards inside the window is also scored through the serving path (score_one against the attacked snapshot copy); raw score, both probabilities and the alert must be identical to the batch replay (0 mismatches), and every other row's batch score must equal the Phase 8 champion replay store exactly; a scenario that fails the proof is reported as not measured"
+  },
+  "alarms": {
+    "source": "docs/phase8_preregistration.md, Monitoring and alarms (unchanged)",
+    "reported": ["A1", "A3", "A4", "A5"],
+    "A5": "trailing 28 labelled days, card-bootstrap 95% upper bound of recall < 0.70; starts once 7 labelled days lie inside the replay; recall per transaction (a split piece counts as one fraud transaction)"
+  },
+  "outcomes_per_scenario_and_delay": {
+    "fires": "whether each of A1, A3, A4, A5 fires on any monitoring day 2020-10-01..2020-12-31 (the run for day D happens at D+1 00:05, so the last one is at 2021-01-01 00:05)",
+    "first_day": "the first monitoring day D on which the alarm fires",
+    "days_to_first_A5": "days from 2020-10-01 to the date the first A5 alarm is raised (D+1)",
+    "dollars_lost_before_A5": "sum of amt of fraud transactions in the scenario stream with no alert and trans_ts from 2020-10-01 00:00:00 up to the first A5 alarm (D+1 00:05); if A5 never fires, through 2020-12-31 23:59:59, reported as 'A5 did not fire'"
+  },
+  "expectations_before_running": {
+    "control": "no A5 (as in Phase 8, where no alarm fired on F's quarter)",
+    "attacks": "every attack fires A5, because each attack's recall in docs/phase8_results.md section 5 is below 0.70 (R1 0.497, R2a 0.153, R2b 0.139, R3 0.326, R4 0.012)",
+    "earliest_possible_A5": {"14": "monitoring day 2020-10-21 (raised 2020-10-22 00:05, 21 days after 2020-10-01)",
+                              "30": "monitoring day 2020-11-06 (raised 2020-11-07 00:05, 37 days after 2020-10-01)"},
+    "A1": "does not fire on any scenario (Phase 8: score PSI cannot see a change in 0.33% of traffic)",
+    "order": "A5 fires later with the 30-day delay than with the 14-day delay in every attack"
+  },
+  "surprises": [
+    "A5 fires on the control",
+    "A5 does not fire on an attack before the end of the window",
+    "A5 fires earlier than the label delay allows",
+    "A1 fires on an attack",
+    "A5 fires earlier with the 30-day delay than with the 14-day delay"
+  ],
+  "reporting": "docs/phase9_a5_results.md: one table per label delay; anything that contradicts the expectations is reported as measured, not explained away",
+  "outputs": "data/replay/a5-<scenario>-<delay>d/ (git-ignored) and data/replay/a5_results.json (git-ignored); counts and dates are printed only after all runs finish"
+}
