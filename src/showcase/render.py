@@ -3,8 +3,9 @@
     .venv/Scripts/python.exe scripts/build_site.py         # writes site/
     .venv/Scripts/python.exe -m http.server 8000 --bind 127.0.0.1 --directory site
 
-Same design as the dashboard: the brand palette (dashboard/brand.py), the gradient only as the
-line under the page title, bundled Vazirmatn/Lato, light/dark following the system with a
+Same design as the dashboard: the Velvet Rouge palette from src/showcase/theme.json (via
+dashboard/brand.py), glass cards on a page of soft blobs, the fraud colour only for fraud,
+missed fraud and attacks, bundled Vazirmatn/Lato, light/dark following the system with a
 toggle, right to left for Persian and Arabic, Latin digits, the fixed glossary, and each plain
 label followed by a separate English technical line. Content comes only from committed
 results (src/showcase/content.py names the source of every number) and the 14 pre-generated
@@ -19,7 +20,7 @@ import re
 import shutil
 from pathlib import Path
 
-from dashboard.brand import BRAND_GRADIENT, PALETTE
+from dashboard.brand import css_vars
 from src.showcase import content as C
 from src.showcase import svg
 
@@ -61,11 +62,10 @@ class Page:
 
 # ---------------------------------------------------------------- shared parts
 def css() -> str:
-    light, dark = PALETTE["light"], PALETTE["dark"]
-    right, middle, left = BRAND_GRADIENT
+    light, dark = css_vars("light"), css_vars("dark")
 
-    def vars_(p):
-        return "".join(f"--{k.replace('_', '-')}: {v}; " for k, v in p.items())
+    def vars_(v):
+        return "".join(f"--{k}: {x}; " for k, x in v.items())
     return f"""@font-face {{ font-family: Vazirmatn; src: url(fonts/vazirmatn/Vazirmatn-Regular.woff2) format("woff2"); font-weight: 400; }}
 @font-face {{ font-family: Vazirmatn; src: url(fonts/vazirmatn/Vazirmatn-Bold.woff2) format("woff2"); font-weight: 700; }}
 @font-face {{ font-family: Lato; src: url(fonts/lato/Lato-Regular.ttf) format("truetype"); font-weight: 400; }}
@@ -74,39 +74,44 @@ def css() -> str:
 @media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) {{ {vars_(dark)} color-scheme: dark; }} }}
 :root[data-theme="dark"] {{ {vars_(dark)} color-scheme: dark; }}
 * {{ box-sizing: border-box; }}
-body {{ margin: 0; background: var(--page); color: var(--text); font: 16px/1.6 Vazirmatn, Lato, sans-serif; }}
+body {{ margin: 0; background-color: var(--page); background-image: var(--blobs); background-attachment: fixed;
+       color: var(--text); font: 16px/1.6 Vazirmatn, Lato, sans-serif; }}
 html[lang="en"] body {{ font-family: Lato, Vazirmatn, sans-serif; }}
 .wrap {{ max-width: 1040px; margin: 0 auto; padding: 1rem 1.25rem 3rem; }}
 header.top {{ display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; }}
-nav.pages a {{ display: inline-block; padding: .3rem .8rem; margin: .1rem; border-radius: .5rem; color: var(--text);
-              text-decoration: none; border: 1px solid var(--line); background: var(--card); }}
+nav.pages a {{ display: inline-block; padding: .3rem .8rem; margin: .1rem; border-radius: 999px; color: var(--text);
+              text-decoration: none; border: 1px solid var(--glass-line); background: var(--glass-strong); }}
 nav.pages a[aria-current="page"] {{ background: var(--primary); color: var(--on-primary); border-color: var(--primary); }}
 .controls {{ display: flex; gap: .4rem; align-items: center; font-size: .85rem; }}
-.controls a, .controls button {{ color: var(--text); background: var(--card); border: 1px solid var(--line);
+.controls a, .controls button {{ color: var(--text); background: var(--glass-strong); border: 1px solid var(--line);
   border-radius: .4rem; padding: .15rem .5rem; font: inherit; cursor: pointer; text-decoration: none; }}
 .controls a[aria-current="true"] {{ background: var(--primary); color: var(--on-primary); border-color: var(--primary); }}
 h1 {{ font-size: 2rem; margin: 1.2rem 0 .3rem; }}
-.brandline {{ height: 4px; border-radius: 2px; margin: 0 0 1rem;
-              background: linear-gradient(to left, {right}, {middle}, {left}); }}
+.brandline {{ height: 3px; width: 4rem; border-radius: 2px; margin: 0 0 1rem; background: var(--model); }}
+.glass, .card, .figure, .note {{ background: var(--glass); border: 1px solid var(--glass-line); border-radius: 20px;
+  box-shadow: var(--shadow); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }}
 h2 {{ font-size: 1.35rem; margin: 2rem 0 .6rem; }}
 .subtitle {{ color: var(--muted); margin-top: 0; }}
 .tech {{ font-size: .8rem; color: var(--muted); margin: .2rem 0 .8rem; direction: ltr; unicode-bidi: isolate; }}
 html[dir="rtl"] .tech {{ text-align: right; }}
 .cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }}
-.card {{ background: var(--card); border: 1px solid var(--line); border-radius: .6rem; padding: .8rem 1rem; }}
+.card {{ padding: .9rem 1.1rem; }}
 .card .label {{ font-weight: 700; line-height: 1.35; }}
 .card .value {{ font-size: 1.9rem; font-weight: 700; direction: ltr; unicode-bidi: plaintext; }}
 .card .asof {{ font-size: .8rem; color: var(--muted); }}
 .chip {{ display: inline-block; border-radius: 999px; padding: .05rem .6rem; font-size: .8rem; font-weight: 700;
          color: var(--on-status); margin: .2rem 0; }}
 .chip-ok {{ background: var(--ok); }} .chip-warning {{ background: var(--warning); }} .chip-alarm {{ background: var(--alarm); }}
-.figure {{ background: var(--card); border: 1px solid var(--line); border-radius: .6rem; padding: .8rem 1rem; margin: 1rem 0; }}
+.chip-fraud {{ background: var(--fraud); color: var(--on-fraud); }}
+.figure {{ padding: .9rem 1.1rem; margin: 1rem 0; }}
 .chart {{ display: block; max-width: 100%; height: auto; font-family: Vazirmatn, Lato, sans-serif; }}
-.c-text {{ fill: var(--text); }} .c-muted {{ fill: var(--muted); }} .c-grid {{ stroke: var(--line); stroke-width: 1; }}
-.c-axis {{ stroke: var(--muted); stroke-width: 1.5; }} .c-limit {{ stroke: var(--alarm); stroke-width: 2; stroke-dasharray: 5 4; }}
-.c-primary {{ fill: var(--primary); }} .c-second {{ fill: var(--muted); }} .c-ok {{ fill: var(--ok); }} .c-alarm {{ fill: var(--alarm); }}
-.c-alarm-text {{ fill: var(--alarm); }} .c-ci {{ stroke-width: 3; }} .c-ok-stroke {{ stroke: var(--ok); }} .c-alarm-stroke {{ stroke: var(--alarm); }}
-.note {{ background: var(--card); border: 1px solid var(--line); border-radius: .6rem; padding: .4rem 1rem 1rem; margin: 1rem 0;
+.c-text {{ fill: var(--text); }} .c-muted {{ fill: var(--muted); }} .c-grid {{ stroke: var(--grid); stroke-width: 1; }}
+.c-axis {{ stroke: var(--muted); stroke-width: 1.5; }} .c-limit {{ stroke: var(--text); stroke-width: 2; stroke-dasharray: 5 4; }}
+.c-primary {{ fill: var(--model); }} .c-second {{ fill: var(--rule); }} .c-hl {{ fill: var(--highlight); }} .c-ok {{ fill: var(--ok); }}
+.c-fraud {{ fill: var(--fraud); }} .c-fraud-stroke {{ stroke: var(--fraud); }} .c-alarm {{ fill: var(--highlight); }}
+.c-alarm-text {{ fill: var(--text); }} .c-ci {{ stroke-width: 3; }} .c-ok-stroke {{ stroke: var(--ok); }} .c-alarm-stroke {{ stroke: var(--highlight); }}
+.c-frame {{ fill: none; stroke: var(--line); stroke-width: 1; }}
+.note {{ padding: .4rem 1rem 1rem; margin: 1rem 0;
          direction: ltr; text-align: left; font-family: Lato, Vazirmatn, sans-serif; }}
 .note h3 {{ font-size: 1.05rem; }} .note h4 {{ font-size: .95rem; margin: .8rem 0 .2rem; }}
 ul.plain li {{ margin: .3rem 0; }}
@@ -202,7 +207,7 @@ def page_index(p: Page) -> str:
         card(p, "lost", f"${ttd['lost']:,.2f}", "ok", p.t("chip.small_share", v=ttd["lost_share"])),
         card(p, "p90", f"{ttd['p90_test']:.2f}", "warning", p.t("chip.slower", v=f"{ttd['p90_val']:.2f}")),
         card(p, "alarms", "0", "ok", p.t("chip.no_alarm")),
-        card(p, "redteam", "5 / 5", "alarm", p.t("chip.all_material")),
+        card(p, "redteam", "5 / 5", "fraud", p.t("chip.all_material")),
         card(p, "promotion", "2 / 0", "warning", p.t("chip.depends")),
     ])
     return (f"<h2>{p.t('di.title')}</h2><p>{p.t('di.intro')}</p><ul class=\"plain\">{items}</ul><p>{p.t('di.outro')}</p>"
@@ -225,7 +230,8 @@ def page_results(p: Page) -> str:
                     [(s["ttd.median"], "c-second"), (s["ttd.p90"], "c-primary")], lambda v: f"{v:.2f}",
                     x_max=12, ticks=(0, 2, 4, 6, 8, 10, 12), tick_fmt=lambda v: f"{v:.0f}")
     red = svg.hbars(s["chart.redteam.title"], [(s[f"attack.{a}"], [r]) for a, r in C.REDTEAM],
-                    [(s["chart.series.recall"], "c-primary")], pct)
+                    [(s["chart.series.recall"], "c-primary")], pct,
+                    row_classes=[["c-primary"] if a == "none" else ["c-fraud"] for a, _ in C.REDTEAM])
     promo = svg.forest(s["chart.promo.title"], [(s[f"promo.{k}"], d, lo, hi, ok) for k, d, lo, hi, ok in C.PROMOTIONS],
                        C.PROMOTION_LIMIT, s["promo.limit"], (s["promo.promoted"], s["promo.not_promoted"]))
     return "".join([figure(p, "models", models), figure(p, "ttd", ttd), figure(p, "redteam", red),

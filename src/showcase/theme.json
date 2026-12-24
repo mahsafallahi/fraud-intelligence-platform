@@ -1,0 +1,63 @@
+{
+  "name": "Velvet Rouge",
+  "notes": [
+    "The one source of colour for the dashboard (dashboard/brand.py), the static site (src/showcase/render.py), the README charts (scripts/build_readme_charts.py) and the Power BI themes (src/analyst/pbip.py).",
+    "fraud is used ONLY for fraud, missed fraud and attacks; nothing else is red.",
+    "model / rule are the two comparison series (model F vs the hand-made rule); highlight is the secondary series.",
+    "ok, warning and alarm are monitoring statuses: success green, then two neutrals (warning = highlight, alarm = text). They are never red.",
+    "glass_line and grid are decorative (card edge highlight, chart grid). line is the structural border for inputs, tables and chart frames and is tested at 3:1.",
+    "blobs are the soft page-background shapes; their opacity is the peak (centre) opacity and the contrast tests check text and marks on top of each blob at that peak."
+  ],
+  "light": {
+    "page": "#F2F2EE",
+    "card": "#FAFAF7",
+    "glass_alpha": 0.62,
+    "glass_strong_alpha": 0.84,
+    "glass_line": "#FFFFFF",
+    "glass_line_alpha": 0.88,
+    "grid_alpha": 0.10,
+    "shadow": "0 10px 30px rgba(5,5,5,.10)",
+    "line": "#80807B",
+    "text": "#050505",
+    "muted": "#4A4A4A",
+    "model": "#252525",
+    "on_model": "#FFFFFF",
+    "rule": "#737373",
+    "highlight": "#4A4A4A",
+    "fraud": "#B21E35",
+    "on_fraud": "#FFFFFF",
+    "success": "#047152",
+    "on_status": "#FFFFFF",
+    "blobs": [
+      {"colour": "#D6D6D0", "opacity": 0.35},
+      {"colour": "#B21E35", "opacity": 0.10},
+      {"colour": "#FFFFFF", "opacity": 0.70}
+    ]
+  },
+  "dark": {
+    "page": "#050505",
+    "card": "#141414",
+    "glass_alpha": 0.40,
+    "glass_strong_alpha": 0.66,
+    "glass_line": "#A3A3A3",
+    "glass_line_alpha": 0.22,
+    "grid_alpha": 0.12,
+    "shadow": "0 10px 30px rgba(0,0,0,.45)",
+    "line": "#6A6A6A",
+    "text": "#F2F2EE",
+    "muted": "#A3A3A3",
+    "model": "#F2F2EE",
+    "on_model": "#050505",
+    "rule": "#777777",
+    "highlight": "#A3A3A3",
+    "fraud": "#E0475E",
+    "on_fraud": "#050505",
+    "success": "#6EE7B7",
+    "on_status": "#050505",
+    "blobs": [
+      {"colour": "#2A2A2A", "opacity": 0.35},
+      {"colour": "#B21E35", "opacity": 0.12},
+      {"colour": "#3A3A3A", "opacity": 0.30}
+    ]
+  }
+}

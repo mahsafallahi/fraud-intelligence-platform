@@ -33,8 +33,9 @@ def _legend(y, items) -> list[str]:
 
 
 def hbars(title: str, rows: list[tuple[str, list[float]]], series: list[tuple[str, str]], fmt, x_max=1.0,
-          ticks=(0, 0.25, 0.5, 0.75, 1.0), tick_fmt=lambda v: f"{100 * v:.0f}%") -> str:
-    """Horizontal bars: rows of (label, one value per series); series = [(name, css class)]."""
+          ticks=(0, 0.25, 0.5, 0.75, 1.0), tick_fmt=lambda v: f"{100 * v:.0f}%", row_classes=None) -> str:
+    """Horizontal bars: rows of (label, one value per series); series = [(name, css class)].
+    row_classes (optional) gives each row its own class per series (e.g. attacks in the fraud colour)."""
     bar_h, gap = 16, 14
     group_h = len(series) * bar_h + gap
     top = 10
@@ -49,6 +50,7 @@ def hbars(title: str, rows: list[tuple[str, list[float]]], series: list[tuple[st
         y0 = top + i * group_h
         body.append(_text(LABEL_W - 10, y0 + len(series) * bar_h / 2 + 4, label, anchor="end"))
         for j, ((_, cls), v) in enumerate(zip(series, values)):
+            cls = row_classes[i][j] if row_classes else cls
             y = y0 + j * bar_h
             body.append(f'<rect x="{LABEL_W}" y="{y + 2}" width="{max(plot_w * v / x_max, 0):.1f}" height="{bar_h - 4}" '
                         f'rx="3" class="{cls}"/>')

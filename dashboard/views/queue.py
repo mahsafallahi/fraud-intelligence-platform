@@ -51,7 +51,7 @@ def queue_table(alerts: pd.DataFrame) -> pd.DataFrame:
         ui.t("queue.col.category"): [ui.t(f"cat.{c}") for c in alerts["category"]],
         ui.t("queue.col.risk"): [ui.t(f"queue.risk.{x}") for x in levels],
         ui.t("queue.col.likelihood"): [ui.prob(p) for p in alerts["probability_raw"]],
-        ui.t("queue.col.bar"): [ui.bar_svg(p, pal[ui.RISK_STATUS[x]], pal["line"])
+        ui.t("queue.col.bar"): [ui.bar_svg(p, pal[ui.RISK_STATUS[x]], pal["track"])
                                 for p, x in zip(alerts["probability_raw"], levels)],
     })
 

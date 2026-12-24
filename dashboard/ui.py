@@ -10,10 +10,10 @@ Glossary (fixed, tested): a fraud alert (fa هشدار تقلب, ar تنبيه �
 model flags; a warning (fa اخطار, ar تحذير) is the lower monitoring level; an alarm (fa زنگ
 خطر, ar إنذار) is the higher monitoring level. No word is used for two of these.
 
-Palette (Infroad brand, with permission): primary #4361FF; the brand gradient is used only
-as the 4 px line under the page title, never for data or status. Red/amber/green are status
-colours only. In the light theme the primary colour is used as a fill (with white text) and
-never as text, because it is below 4.5:1 on the page background.
+Palette: Velvet Rouge from src/showcase/theme.json (via dashboard/brand.py), light and dark.
+Glass cards (semi-transparent, thin border, backdrop blur where the browser supports it) on a
+page background of soft blobs. The fraud colour is used only for fraud, missed fraud and
+attacks; monitoring statuses are success green and two neutrals, never red.
 
 Theme: Streamlit's own light and dark palettes (.streamlit/config.toml); the default
 follows the viewer's system setting. Streamlit 1.67 has no API to set the theme from
@@ -36,7 +36,7 @@ from pathlib import Path
 import streamlit as st
 from streamlit.runtime.scriptrunner_utils.script_run_context import get_script_run_ctx
 
-from dashboard.brand import BRAND_GRADIENT, GLOSSARY, PALETTE, STATUSES, TEXT_PAIRS  # noqa: F401  (re-exported)
+from dashboard.brand import GLOSSARY, PALETTE, STATUSES, TEXT_PAIRS, css_vars  # noqa: F401  (re-exported)
 
 LANGS = ("fa", "en", "ar")
 LANG_LABELS = {"fa": "فارسی", "en": "English", "ar": "العربية"}
@@ -53,7 +53,7 @@ LRI, PDI = chr(0x2066), chr(0x2069)      # Unicode left-to-right isolate and its
 ARABIC_LETTER = re.compile(f"[{chr(0x0600)}-{chr(0x06FF)}]")    # Persian and Arabic letters
 
 RISK_BANDS = (("high", 0.90), ("medium", 0.60), ("low", 0.0))     # display bands, not a rule
-RISK_STATUS = {"high": "alarm", "medium": "warning", "low": "primary"}
+RISK_STATUS = {"high": "alarm", "medium": "warning", "low": "rule"}
 
 
 @lru_cache(maxsize=None)
@@ -157,13 +157,14 @@ def css() -> str:
     font = "Vazirmatn, Lato, sans-serif" if rtl else "Lato, Vazirmatn, sans-serif"
     direction = "rtl" if rtl else "ltr"
     align = "right" if rtl else "left"
-    p = palette()
-    right, middle, left = BRAND_GRADIENT
+    v = css_vars(theme_kind())
+    root = " ".join(f"--fi-{k}: {x};" for k, x in v.items() if k != "blobs")
     return f"""
 <style>
-:root {{ --fi-ok: {p['ok']}; --fi-warning: {p['warning']}; --fi-alarm: {p['alarm']};
-         --fi-on-status: {p['on_status']}; --fi-primary: {p['primary']}; --fi-on-primary: {p['on_primary']};
-         --fi-line: {p['line']}; --fi-card: {p['card']}; --fi-muted: {p['muted']}; }}
+:root {{ {root} }}
+/* the page: soft blobs over the page colour */
+[data-testid="stApp"] {{ background-color: var(--fi-page); background-image: {v['blobs']};
+                        background-attachment: fixed; }}
 html, body, [data-testid="stAppViewContainer"], [data-testid="stSidebar"], button, input, textarea, select,
 [data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"], [data-testid="stWidgetLabel"] {{
   font-family: {font} !important;
@@ -179,11 +180,12 @@ header[data-testid="stHeader"] {{ display: none; }}
 /* charts, technical lines and number cells stay left to right */
 [data-testid="stVegaLiteChart"], [data-testid="stArrowVegaLiteChart"], .fi-ltr {{ direction: ltr; text-align: left; }}
 .fi-tech {{ direction: ltr; text-align: {align}; unicode-bidi: isolate; font-size: .78rem; color: var(--fi-muted); }}
-/* the brand gradient: only this line under the page title */
-.fi-brandline {{ height: 4px; border-radius: 2px; margin: -.4rem 0 .9rem 0;
-                 background: linear-gradient(to left, {right}, {middle}, {left}); }}
-.fi-card {{ border: 1px solid var(--fi-line); border-radius: .6rem; padding: .8rem 1rem; margin-bottom: 1rem;
-           background: var(--fi-card); height: 100%; }}
+/* a thin line in the model colour under the page title */
+.fi-brandline {{ height: 3px; width: 4rem; border-radius: 2px; margin: -.4rem 0 .9rem 0; background: var(--fi-model); }}
+/* glass cards */
+.fi-card, .fi-glass {{ border: 1px solid var(--fi-glass-line); border-radius: 20px; padding: .9rem 1.1rem; margin-bottom: 1rem;
+           background: var(--fi-glass); box-shadow: var(--fi-shadow); height: 100%;
+           -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }}
 .fi-card .fi-label {{ font-size: 1.05rem; font-weight: 600; line-height: 1.35; }}
 .fi-card .fi-value {{ font-size: 1.9rem; font-weight: 700; margin-top: .3rem; direction: ltr;
                       text-align: {align}; unicode-bidi: plaintext; }}
@@ -195,6 +197,7 @@ header[data-testid="stHeader"] {{ display: none; }}
 .fi-chip-warning {{ background: var(--fi-warning); }}
 .fi-chip-alarm {{ background: var(--fi-alarm); }}
 .fi-chip-primary {{ background: var(--fi-primary); color: var(--fi-on-primary); }}
+.fi-chip-fraud {{ background: var(--fi-fraud); color: var(--fi-on-fraud); }}
 .fi-question {{ font-size: 1.15rem; margin: .2rem 0 1rem 0; }}
 /* tables: room above for the toolbar, so it never covers the cards */
 div[data-testid="stElementContainer"]:has([data-testid="stDataFrame"]) {{ margin-top: 2rem; }}

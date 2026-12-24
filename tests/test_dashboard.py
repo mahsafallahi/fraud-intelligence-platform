@@ -57,7 +57,7 @@ def test_every_category_feature_and_alarm_code_is_translated():
         assert all(f"alarm.{c}" in s for c in ("A1", "A1w", "A2", "A3", "A4", "A5", "F1", "F2"))
 
 
-# ---------------------------------------------------------------- colours
+# ---------------------------------------------------------------- colours (Velvet Rouge, src/showcase/theme.json)
 def _luminance(hex_colour):
     rgb = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
@@ -70,36 +70,74 @@ def contrast(a, b):
 
 
 @pytest.mark.parametrize("mode", ["light", "dark"])
-def test_text_contrast_at_least_4_5(mode):
-    p = ui.PALETTE[mode]
-    for fg, bg in ui.TEXT_PAIRS:
+def test_text_contrast_at_least_4_5_on_every_background(mode):
+    """Text tokens on the page, on each blob at its peak, on the card and on glass over each of those."""
+    from dashboard import brand
+    p, bgs = ui.PALETTE[mode], brand.backgrounds(mode)
+    assert len(bgs) == 13
+    for fg in brand.TEXT_TOKENS:
+        for name, bg in bgs.items():
+            assert contrast(p[fg], bg) >= 4.5, (mode, fg, name, round(contrast(p[fg], bg), 2))
+    for fg, bg in brand.FILLED_PAIRS:
         assert contrast(p[fg], p[bg]) >= 4.5, (mode, fg, bg, round(contrast(p[fg], p[bg]), 2))
 
 
-def test_contrast_function_positive_control():
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_chart_marks_and_borders_at_least_3_on_every_background(mode):
+    from dashboard import brand
+    p, bgs = ui.PALETTE[mode], brand.backgrounds(mode)
+    for fg in brand.MARK_TOKENS:
+        for name, bg in bgs.items():
+            assert contrast(p[fg], bg) >= 3.0, (mode, fg, name, round(contrast(p[fg], bg), 2))
+
+
+def test_contrast_function_and_compositing_positive_controls():
+    from dashboard import brand
     assert round(contrast("#000000", "#FFFFFF"), 1) == 21.0
-    assert contrast("#4361FF", "#E7E9F6") < 4.5        # why light primary is never used as text
+    assert brand.contrast("#000000", "#FFFFFF") == contrast("#000000", "#FFFFFF")
+    assert brand.over("#FFFFFF", 0.5, "#000000") == "#808080"
+    assert brand.over("#B21E35", 1.0, "#F2F2EE") == "#B21E35" and brand.over("#B21E35", 0.0, "#F2F2EE") == "#F2F2EE"
+    assert contrast("#047857", brand.backgrounds("light")["blob2"]) < 4.5     # why light success was darkened
+    assert contrast("#737373", brand.backgrounds("light")["blob2"]) < 4.5   # rule grey is a mark, never body text
 
 
-def test_palette_is_the_brand_palette():
-    light, dark = ui.PALETTE["light"], ui.PALETTE["dark"]
-    assert (light["page"], light["card"], light["line"], light["text"], light["muted"], light["primary"]) == (
-        "#E7E9F6", "#F0F2FA", "#D3D6EA", "#0B0F2B", "#5A6083", "#4361FF")
-    assert (light["ok"], light["warning"], light["alarm"]) == ("#0B7A4B", "#A15C00", "#C0262D")
-    assert (dark["page"], dark["card"], dark["raised"], dark["line"], dark["text"], dark["muted"], dark["primary"]) == (
-        "#0B0F2B", "#1B2150", "#232A62", "#2F3778", "#F0F2FA", "#AEB3D9", "#7B8FFF")
-    assert (dark["ok"], dark["warning"], dark["alarm"]) == ("#5FD3A0", "#F5B85C", "#FF8C8C")
-    assert ui.BRAND_GRADIENT == ("#FF5B7A", "#7B3FE4", "#4361FF")
+def test_palette_is_velvet_rouge_from_theme_json():
+    from dashboard import brand
+    theme = json.loads((PROJECT_ROOT / "src" / "showcase" / "theme.json").read_text(encoding="utf-8"))
+    assert brand.THEME == theme and theme["name"] == "Velvet Rouge"
+    light, dark = theme["light"], theme["dark"]
+    assert (light["page"], light["card"], light["text"], light["muted"]) == ("#F2F2EE", "#FAFAF7", "#050505", "#4A4A4A")
+    assert (dark["page"], dark["card"], dark["text"], dark["muted"]) == ("#050505", "#141414", "#F2F2EE", "#A3A3A3")
+    assert (light["model"], light["rule"], light["highlight"], light["fraud"]) == ("#252525", "#737373", "#4A4A4A", "#B21E35")
+    assert (dark["model"], dark["rule"], dark["highlight"], dark["fraud"]) == ("#F2F2EE", "#777777", "#A3A3A3", "#E0475E")
+    assert light["success"] == "#047152" and dark["success"] == "#6EE7B7"      # light: nearest darker shade of #047857
+    assert (light["glass_alpha"], dark["glass_alpha"]) == (0.62, 0.40)
+    assert [b["colour"] for b in light["blobs"]] == ["#D6D6D0", "#B21E35", "#FFFFFF"]
+    assert [b["colour"] for b in dark["blobs"]] == ["#2A2A2A", "#B21E35", "#3A3A3A"]
+    for mode in ("light", "dark"):
+        p = ui.PALETTE[mode]
+        assert (p["primary"], p["ok"], p["warning"], p["alarm"]) == (
+            theme[mode]["model"], theme[mode]["success"], theme[mode]["highlight"], theme[mode]["text"])
 
 
-def test_brand_gradient_only_in_the_title_line():
+def test_red_only_for_fraud():
+    """The fraud colour is no status, series or primary colour; the only blob that uses it is faint."""
+    from dashboard import brand
+    for mode in ("light", "dark"):
+        p = ui.PALETTE[mode]
+        others = {k: v for k, v in p.items() if k not in ("fraud",)}
+        assert p["fraud"] not in others.values(), mode
+        assert all(b["opacity"] <= 0.15 for b in brand.THEME[mode]["blobs"] if b["colour"] == "#B21E35")
+
+
+def test_no_old_palette_or_gradient_left():
     css = ui.css()
-    assert css.count("linear-gradient") == 1
-    rule = css[css.index(".fi-brandline {"):]
-    assert "linear-gradient" in rule[:rule.index("}")]
-    for name in ("queue", "whatif", "fairness", "monitoring"):
-        src = (PROJECT_ROOT / "dashboard" / "views" / f"{name}.py").read_text(encoding="utf-8")
-        assert "#FF5B7A" not in src and "#7B3FE4" not in src and "gradient" not in src, name
+    assert "linear-gradient" not in css
+    old = ("#4361FF", "#FF5B7A", "#7B3FE4", "#E7E9F6", "#0B0F2B", "Infroad")
+    for path in list((PROJECT_ROOT / "dashboard").rglob("*.py")) + [PROJECT_ROOT / ".streamlit" / "config.toml"]:
+        text = path.read_text(encoding="utf-8")
+        assert not any(o in text for o in old), path
+    assert "backdrop-filter" in css and "radial-gradient" in css
 
 
 def config():
@@ -114,7 +152,7 @@ def test_config_palettes_equal_the_design_and_fonts_are_bundled():
         assert (t["backgroundColor"], t["secondaryBackgroundColor"], t["textColor"], t["primaryColor"]) == (
             p["page"], p["card"], p["text"], p["primary"])
         assert t["borderColor"] == p["line"]
-        assert (t["redColor"], t["orangeColor"], t["greenColor"]) == (p["alarm"], p["warning"], p["ok"])
+        assert (t["redColor"], t["orangeColor"], t["greenColor"]) == (p["fraud"], p["warning"], p["ok"])
     assert c["server"]["enableStaticServing"] is True
     assert c["server"]["address"] == "127.0.0.1"          # local only, never on the network
     faces = c["theme"]["fontFaces"]
@@ -435,7 +473,7 @@ def test_queue_table_bars_coloured_by_risk_and_no_1_000(at_env):
     assert ">0.99" in texts and "1.000" not in texts
     pal = ui.PALETTE["light"]
     svgs = [base64.b64decode(u.split(",", 1)[1]).decode() for u in t[ui.t("queue.col.bar")]]
-    for svg, colour in zip(svgs, (pal["alarm"], pal["warning"], pal["primary"])):
+    for svg, colour in zip(svgs, (pal["alarm"], pal["warning"], pal["rule"])):
         assert f"fill='{colour}'" in svg
 
 

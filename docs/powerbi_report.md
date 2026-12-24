@@ -83,8 +83,8 @@ local settings) and `*.pbix` are git-ignored.
   period slicer); 4 Rule vs model (cards for F and the rule, a table by period, period
   slicer); 5 State risk map (Shape Map of `fraud_rate_shown` by state with the interval, cards
   and judgement as tooltips, and a table). Every page has the note "test quarter: opened once
-  in Phase 4; shown here retrospectively, not a new evaluation". Theme: the Infroad palette
-  (custom theme `Infroad.json`).
+  in Phase 4; shown here retrospectively, not a new evaluation". Theme: the Velvet Rouge palette
+  (custom theme `VelvetRouge.json`, generated from `src/showcase/theme.json`).
 
 ### How to open and check it (owner)
 

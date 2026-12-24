@@ -76,7 +76,7 @@ def render() -> None:
         x=x,
         y=alt.Y("value:Q", title=ui.t("whatif.chart.y"), scale=alt.Scale(domain=y_domain(long["value"]), nice=False),
                 axis=alt.Axis(format="%")),
-        color=alt.Color("series:N", title=None, scale=alt.Scale(range=[pal["primary"], pal["muted"]]),
+        color=alt.Color("series:N", title=None, scale=alt.Scale(range=[pal["model"], pal["rule"]]),
                         legend=alt.Legend(orient="bottom")),
         tooltip=[alt.Tooltip("capacity:Q", format="d"), alt.Tooltip("value:Q", format=".1%"), "series:N"])
     rule = alt.Chart(pd.DataFrame({"capacity": [capacity]})).mark_rule(strokeDash=[4, 4], color=pal["muted"]).encode(

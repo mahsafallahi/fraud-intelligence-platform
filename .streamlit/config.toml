@@ -52,30 +52,32 @@ url = "app/static/fonts/lato/Lato-Bold.ttf"
 weight = 700
 style = "normal"
 
-# Infroad brand palette (Phase 8 round 3, part 2; permission given). Red/amber/green are
-# status colours only; the brand gradient is drawn only under the page title (dashboard/ui.py).
+# Velvet Rouge palette from src/showcase/theme.json (tests/test_dashboard.py checks these values).
+# The glass cards and the page blobs are drawn by dashboard/ui.py. redColor is the fraud colour,
+# used only for fraud, missed fraud and attacks; orange and green are the warning and ok statuses.
+
 [theme.light]
-backgroundColor = "#E7E9F6"
-secondaryBackgroundColor = "#F0F2FA"
-textColor = "#0B0F2B"
-primaryColor = "#4361FF"
-redColor = "#C0262D"
-orangeColor = "#A15C00"
-greenColor = "#0B7A4B"
-borderColor = "#D3D6EA"
-dataframeBorderColor = "#D3D6EA"
-dataframeHeaderBackgroundColor = "#F0F2FA"
-linkColor = "#0B0F2B"
+backgroundColor = "#F2F2EE"
+secondaryBackgroundColor = "#FAFAF7"
+textColor = "#050505"
+primaryColor = "#252525"
+redColor = "#B21E35"
+orangeColor = "#4A4A4A"
+greenColor = "#047152"
+borderColor = "#80807B"
+dataframeBorderColor = "#80807B"
+dataframeHeaderBackgroundColor = "#FAFAF7"
+linkColor = "#050505"
 
 [theme.dark]
-backgroundColor = "#0B0F2B"
-secondaryBackgroundColor = "#1B2150"
-textColor = "#F0F2FA"
-primaryColor = "#7B8FFF"
-redColor = "#FF8C8C"
-orangeColor = "#F5B85C"
-greenColor = "#5FD3A0"
-borderColor = "#2F3778"
-dataframeBorderColor = "#2F3778"
-dataframeHeaderBackgroundColor = "#232A62"
-linkColor = "#7B8FFF"
+backgroundColor = "#050505"
+secondaryBackgroundColor = "#141414"
+textColor = "#F2F2EE"
+primaryColor = "#F2F2EE"
+redColor = "#E0475E"
+orangeColor = "#A3A3A3"
+greenColor = "#6EE7B7"
+borderColor = "#6A6A6A"
+dataframeBorderColor = "#6A6A6A"
+dataframeHeaderBackgroundColor = "#141414"
+linkColor = "#F2F2EE"

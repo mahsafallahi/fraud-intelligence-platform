@@ -1,0 +1,17 @@
+{
+  "name": "Velvet Rouge",
+  "dataColors": [
+    "#252525",
+    "#737373",
+    "#4A4A4A",
+    "#047152",
+    "#4A4A4A",
+    "#80807B"
+  ],
+  "background": "#F2F2EE",
+  "foreground": "#050505",
+  "tableAccent": "#252525",
+  "good": "#047152",
+  "neutral": "#4A4A4A",
+  "bad": "#050505"
+}

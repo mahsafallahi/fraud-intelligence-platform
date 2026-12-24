@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from dashboard.brand import PALETTE, TEXT_PAIRS, contrast
+from dashboard.brand import contrast_table, css_vars
 from src.showcase import content as C
 from src.showcase import render as R
 from tests.conftest import PROJECT_ROOT
@@ -187,9 +187,23 @@ def test_no_real_card_key_or_hash_in_the_site():
 
 
 def test_contrast_pairs():
-    for mode, p in PALETTE.items():
-        for fg, bg in list(TEXT_PAIRS) + [("alarm", "page"), ("alarm", "card")]:      # chart limit label
-            assert contrast(p[fg], p[bg]) >= 4.5, (mode, fg, bg)
+    """Text >= 4.5:1 and marks/borders >= 3:1 on every background the site uses, both modes."""
+    rows = contrast_table()
+    assert {r["mode"] for r in rows} == {"light", "dark"}
+    bad = [(r["mode"], r["fg"], r["bg"], round(r["ratio"], 2)) for r in rows if r["ratio"] < r["min"]]
+    assert not bad, bad
+
+
+def test_site_css_uses_theme_json_and_red_only_for_fraud(built):
+    css = (built / "style.css").read_text(encoding="utf-8")
+    for mode in ("light", "dark"):
+        v = css_vars(mode)
+        assert f"--page: {v['page']};" in css and f"--fraud: {v['fraud']};" in css
+    assert "linear-gradient" not in css and "#4361FF" not in css
+    # only fraud classes may use the fraud colour
+    for rule in re.findall(r"([^{}]+)\{\{?([^}]*)\}", css):
+        if "var(--fraud)" in rule[1]:
+            assert "fraud" in rule[0], rule[0]
 
 
 def test_fonts_bundled_with_licences(built):

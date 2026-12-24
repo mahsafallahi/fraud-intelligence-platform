@@ -1,9 +1,18 @@
-"""Brand palette, glossary and contrast pairs, shared by the dashboard and the static showcase site.
+"""Palette, glossary and contrast helpers, shared by the dashboard, the static site, the README
+chart script and the Power BI theme.
 
-Infroad brand palette (used with permission): primary #4361FF; the brand gradient only as the
-4 px line under a page title, never for data or status. Red/amber/green are status colours
-only. Kept free of Streamlit so the site generator can import it.
+The colours come from ONE file, src/showcase/theme.json (Velvet Rouge, light and dark). The
+fraud colour is used only for fraud, missed fraud and attacks; nothing else is red. Monitoring
+statuses are success green (ok), then two neutrals (warning = highlight, alarm = text).
+Kept free of Streamlit so the site generator and scripts can import it.
 """
+
+import json
+from pathlib import Path
+
+THEME_FILE = Path(__file__).resolve().parents[1] / "src" / "showcase" / "theme.json"
+THEME = json.loads(THEME_FILE.read_text(encoding="utf-8"))
+MODES = ("light", "dark")
 
 STATUSES = ("ok", "warning", "alarm")
 
@@ -13,22 +22,64 @@ GLOSSARY = {
     "en": {"alert": "alert", "warning": "warning", "alarm": "alarm"},
 }
 
-BRAND_GRADIENT = ("#FF5B7A", "#7B3FE4", "#4361FF")      # right -> left
 
-PALETTE = {
-    "light": {"page": "#E7E9F6", "card": "#F0F2FA", "raised": "#F0F2FA", "line": "#D3D6EA",
-              "text": "#0B0F2B", "muted": "#5A6083", "primary": "#4361FF", "on_primary": "#FFFFFF",
-              "ok": "#0B7A4B", "warning": "#A15C00", "alarm": "#C0262D", "on_status": "#FFFFFF"},
-    "dark": {"page": "#0B0F2B", "card": "#1B2150", "raised": "#232A62", "line": "#2F3778",
-             "text": "#F0F2FA", "muted": "#AEB3D9", "primary": "#7B8FFF", "on_primary": "#0B0F2B",
-             "ok": "#5FD3A0", "warning": "#F5B85C", "alarm": "#FF8C8C", "on_status": "#0B0F2B"},
-}
+def _palette(t: dict) -> dict:
+    """Role names used by the code. The old names (primary, ok, ...) map onto theme.json tokens."""
+    return {
+        "page": t["page"], "card": t["card"], "raised": t["card"], "line": t["line"],
+        "text": t["text"], "muted": t["muted"],
+        "primary": t["model"], "on_primary": t["on_model"],          # model F series, buttons, selection
+        "model": t["model"], "rule": t["rule"], "highlight": t["highlight"],
+        "fraud": t["fraud"], "on_fraud": t["on_fraud"],
+        "ok": t["success"], "warning": t["highlight"], "alarm": t["text"], "on_status": t["on_status"],
+    }
 
-# Colour pairs that appear as text on a background, checked at >= 4.5:1 by the tests.
+
+PALETTE = {m: _palette(THEME[m]) for m in MODES}
+
+# Colour pairs that appear as text on a background, checked at >= 4.5:1 (on every background in
+# backgrounds(mode)), and the chips / buttons with their own fill.
+TEXT_TOKENS = ("text", "muted", "fraud", "ok")
+FILLED_PAIRS = (("on_primary", "primary"), ("on_fraud", "fraud")) + tuple(("on_status", s) for s in STATUSES)
 TEXT_PAIRS = (
-    [(fg, bg) for fg in ("text", "muted") for bg in ("page", "card", "raised")]
-    + [("on_primary", "primary")] + [("on_status", s) for s in STATUSES]
+    [(fg, bg) for fg in ("text", "muted") for bg in ("page", "card", "raised")] + list(FILLED_PAIRS)
 )
+# Chart marks and structural borders, checked at >= 3:1 on every background.
+MARK_TOKENS = ("model", "rule", "highlight", "fraud", "ok", "line", "muted")
+
+
+def hex_rgb(h: str) -> tuple[int, int, int]:
+    return int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)
+
+
+def rgba(h: str, alpha: float) -> str:
+    r, g, b = hex_rgb(h)
+    return f"rgba({r},{g},{b},{alpha:g})"
+
+
+def over(fg: str, alpha: float, bg: str) -> str:
+    """The colour of fg at opacity alpha painted over an opaque bg (alpha compositing)."""
+    f, b = hex_rgb(fg), hex_rgb(bg)
+    return "#" + "".join(f"{round(alpha * x + (1 - alpha) * y):02X}" for x, y in zip(f, b))
+
+
+for _m in MODES:      # the empty part of a bar (decorative): text colour at the grid opacity on the card
+    PALETTE[_m]["track"] = over(THEME[_m]["text"], THEME[_m]["grid_alpha"], THEME[_m]["card"])
+
+
+def backgrounds(mode: str) -> dict[str, str]:
+    """Every opaque colour that text and marks can sit on: the page, each blob at its peak over the
+    page, and the glass card (its base colour at its opacity) over each of those."""
+    t = THEME[mode]
+    under = {"page": t["page"]}
+    for i, b in enumerate(t["blobs"], 1):
+        under[f"blob{i}"] = over(b["colour"], b["opacity"], t["page"])
+    out = dict(under)
+    out["card"] = t["card"]
+    for name, colour in under.items():
+        out[f"glass/{name}"] = over(t["card"], t["glass_alpha"], colour)
+        out[f"glass_strong/{name}"] = over(t["card"], t["glass_strong_alpha"], colour)
+    return out
 
 
 def luminance(hex_colour: str) -> float:
@@ -41,3 +92,40 @@ def contrast(a: str, b: str) -> float:
     """WCAG contrast ratio of two colours."""
     la, lb = sorted((luminance(a), luminance(b)), reverse=True)
     return (la + 0.05) / (lb + 0.05)
+
+
+def contrast_table() -> list[dict]:
+    """Every checked pair in both modes: token, background, ratio, required minimum."""
+    rows = []
+    for mode in MODES:
+        p, bgs = PALETTE[mode], backgrounds(mode)
+        for tok in TEXT_TOKENS:
+            for bg_name, bg in bgs.items():
+                rows.append({"mode": mode, "fg": tok, "bg": bg_name, "ratio": contrast(p[tok], bg), "min": 4.5})
+        for tok in MARK_TOKENS:
+            for bg_name, bg in bgs.items():
+                rows.append({"mode": mode, "fg": tok, "bg": bg_name, "ratio": contrast(p[tok], bg), "min": 3.0})
+        for fg, bg in FILLED_PAIRS:
+            rows.append({"mode": mode, "fg": fg, "bg": bg, "ratio": contrast(p[fg], p[bg]), "min": 4.5})
+    return rows
+
+
+# ---------------------------------------------------------------- CSS shared by the dashboard and the site
+BLOB_PLACES = ("46vw 46vw at 2% 0%", "40vw 40vw at 100% 40%", "38vw 38vw at 45% 104%")
+
+
+def page_background(mode: str) -> str:
+    """The soft blobs as CSS radial gradients (a pre-blurred look; no filter needed)."""
+    t = THEME[mode]
+    return ", ".join(f"radial-gradient({place}, {rgba(b['colour'], b['opacity'])} 0%, {rgba(b['colour'], 0)} 70%)"
+                     for place, b in zip(BLOB_PLACES, t["blobs"]))
+
+
+def css_vars(mode: str) -> dict[str, str]:
+    """CSS custom properties (without the leading --) for one mode."""
+    t, p = THEME[mode], PALETTE[mode]
+    out = {k.replace("_", "-"): v for k, v in p.items()}
+    out.update({"glass": rgba(t["card"], t["glass_alpha"]), "glass-strong": rgba(t["card"], t["glass_strong_alpha"]),
+                "glass-line": rgba(t["glass_line"], t["glass_line_alpha"]), "grid": rgba(t["text"], t["grid_alpha"]),
+                "shadow": t["shadow"], "blobs": page_background(mode)})
+    return out

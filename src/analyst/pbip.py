@@ -13,7 +13,7 @@ how the owner opens and checks it, and what to fix if Desktop rejects part of it
 - Report (PBIR, `powerbi/FraudIntelligence.Report/definition/`): five pages (monthly trends,
   risky categories, hour x amount, rule vs model, state risk map with the built-in Shape
   Map, no online map service); every page marks the test quarter (period legend or slicer
-  and the note); the Infroad palette as a custom theme.
+  and the note); the Velvet Rouge palette (src/showcase/theme.json) as a custom theme.
 Only definitions are committed; the data cache (.pbi/cache.abf) and local settings are
 git-ignored.
 """
@@ -278,10 +278,12 @@ def pages() -> list[tuple[str, str, list[dict]]]:
 
 
 def theme() -> dict:
+    """Velvet Rouge light from src/showcase/theme.json. The fraud colour is not a data colour (so no
+    ordinary series turns red); visuals that show fraud set it explicitly."""
     from dashboard.brand import PALETTE
     p = PALETTE["light"]
-    return {"name": "Infroad", "dataColors": [p["primary"], p["muted"], "#7B3FE4", p["ok"], p["warning"], p["alarm"]],
-            "background": p["page"], "foreground": p["text"], "tableAccent": p["primary"],
+    return {"name": "Velvet Rouge", "dataColors": [p["model"], p["rule"], p["highlight"], p["ok"], p["muted"], p["line"]],
+            "background": p["page"], "foreground": p["text"], "tableAccent": p["model"],
             "good": p["ok"], "neutral": p["warning"], "bad": p["alarm"]}
 
 
@@ -294,11 +296,11 @@ def report_files() -> dict[str, str]:
                                          "version": "2.0.0"}),
         "definition/report.json": dump({
             "$schema": f"{SCHEMA}/item/report/definition/report/1.0.0/schema.json",
-            "themeCollection": {"customTheme": {"name": "Infroad.json", "reportVersionAtImport": "5.59",
+            "themeCollection": {"customTheme": {"name": "VelvetRouge.json", "reportVersionAtImport": "5.59",
                                                 "type": "RegisteredResources"}},
             "resourcePackages": [{"name": "RegisteredResources", "type": "RegisteredResources",
-                                  "items": [{"name": "Infroad.json", "path": "Infroad.json", "type": "CustomTheme"}]}]}),
-        "StaticResources/RegisteredResources/Infroad.json": dump(theme()),
+                                  "items": [{"name": "VelvetRouge.json", "path": "VelvetRouge.json", "type": "CustomTheme"}]}]}),
+        "StaticResources/RegisteredResources/VelvetRouge.json": dump(theme()),
     }
     ps = pages()
     files["definition/pages/pages.json"] = dump({"$schema": f"{SCHEMA}/item/report/definition/pagesMetadata/1.0.0/schema.json",
