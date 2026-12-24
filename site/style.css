@@ -36,12 +36,18 @@ html[dir="rtl"] .tech { text-align: right; }
 .chip-fraud { background: var(--fraud); color: var(--on-fraud); }
 .figure { padding: .9rem 1.1rem; margin: 1rem 0; }
 .chart { display: block; max-width: 100%; height: auto; font-family: Lato, Vazirmatn, sans-serif; }
+
 .c-text { fill: var(--text); } .c-muted { fill: var(--muted); } .c-grid { stroke: var(--grid); stroke-width: 1; }
 .c-axis { stroke: var(--muted); stroke-width: 1.5; } .c-limit { stroke: var(--text); stroke-width: 2; stroke-dasharray: 5 4; }
 .c-primary { fill: var(--model); } .c-second { fill: var(--rule); } .c-hl { fill: var(--highlight); } .c-ok { fill: var(--ok); }
 .c-fraud { fill: var(--fraud); } .c-fraud-stroke { stroke: var(--fraud); } .c-alarm { fill: var(--highlight); }
 .c-alarm-text { fill: var(--text); } .c-ci { stroke-width: 3; } .c-ok-stroke { stroke: var(--ok); } .c-alarm-stroke { stroke: var(--highlight); }
-.c-frame { fill: none; stroke: var(--line); stroke-width: 1; }
+.c-line-model { stroke: var(--model); } .c-line-rule { stroke: var(--rule); stroke-dasharray: 7 4; }
+.c-cell { fill: var(--glass-strong); stroke: var(--line); stroke-width: 1; }
+.c-cell-ok { stroke: var(--ok); stroke-width: 2; } .c-cell-hl { stroke: var(--highlight); stroke-width: 2; }
+.c-cell-fraud { stroke: var(--fraud); stroke-width: 2; }
+.c-num-ok { fill: var(--ok); } .c-num-fraud { fill: var(--fraud); } .c-num-hl { fill: var(--text); } .c-num-plain { fill: var(--text); }
+
 .note { padding: .4rem 1rem 1rem; margin: 1rem 0;
          direction: ltr; text-align: left; font-family: Lato, Vazirmatn, sans-serif; }
 .note h3 { font-size: 1.05rem; } .note h4 { font-size: .95rem; margin: .8rem 0 .2rem; }

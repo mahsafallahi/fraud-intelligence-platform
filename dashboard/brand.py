@@ -141,3 +141,20 @@ def css_vars(mode: str) -> dict[str, str]:
                 "glass-line": rgba(t["glass_line"], t["glass_line_alpha"]), "grid": rgba(t["text"], t["grid_alpha"]),
                 "shadow": t["shadow"], "blobs": page_background(mode)})
     return out
+
+
+def chart_css(v: str = "--") -> str:
+    """CSS for the hand-written SVG charts (src/showcase/svg.py); v is the custom-property prefix
+    ("--" on the site, "--fi-" in the dashboard). The fraud colour only on fraud classes."""
+    return f"""
+.c-text {{ fill: var({v}text); }} .c-muted {{ fill: var({v}muted); }} .c-grid {{ stroke: var({v}grid); stroke-width: 1; }}
+.c-axis {{ stroke: var({v}muted); stroke-width: 1.5; }} .c-limit {{ stroke: var({v}text); stroke-width: 2; stroke-dasharray: 5 4; }}
+.c-primary {{ fill: var({v}model); }} .c-second {{ fill: var({v}rule); }} .c-hl {{ fill: var({v}highlight); }} .c-ok {{ fill: var({v}ok); }}
+.c-fraud {{ fill: var({v}fraud); }} .c-fraud-stroke {{ stroke: var({v}fraud); }} .c-alarm {{ fill: var({v}highlight); }}
+.c-alarm-text {{ fill: var({v}text); }} .c-ci {{ stroke-width: 3; }} .c-ok-stroke {{ stroke: var({v}ok); }} .c-alarm-stroke {{ stroke: var({v}highlight); }}
+.c-line-model {{ stroke: var({v}model); }} .c-line-rule {{ stroke: var({v}rule); stroke-dasharray: 7 4; }}
+.c-cell {{ fill: var({v}glass-strong); stroke: var({v}line); stroke-width: 1; }}
+.c-cell-ok {{ stroke: var({v}ok); stroke-width: 2; }} .c-cell-hl {{ stroke: var({v}highlight); stroke-width: 2; }}
+.c-cell-fraud {{ stroke: var({v}fraud); stroke-width: 2; }}
+.c-num-ok {{ fill: var({v}ok); }} .c-num-fraud {{ fill: var({v}fraud); }} .c-num-hl {{ fill: var({v}text); }} .c-num-plain {{ fill: var({v}text); }}
+"""

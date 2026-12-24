@@ -84,3 +84,56 @@ def forest(title: str, rows: list[tuple[str, float, float, float, bool]], limit:
         body.append(f'<circle cx="{x(diff):.1f}" cy="{y:.1f}" r="5" class="{cls}"/>')
         body.append(_text(x(x_max) + 8, y + 4, status_labels[0] if promoted else status_labels[1], "c-text", "start", 11))
     return _svg(height, title, body)
+
+
+def matrix(title: str, col_labels: tuple[str, str], row_labels: tuple[str, str],
+           cells: list[tuple[str, str, str]], footer: list[tuple[str, str]]) -> str:
+    """A 2x2 confusion matrix. cells = [(number, label, role)] in the order TP, FN, FP, TN, with role
+    'ok' (fraud caught), 'fraud' (fraud missed), 'hl' (false alarm) or 'plain'; footer = [(name, value)]."""
+    left, top, cw, ch, gap = 170, 34, 250, 92, 10
+    body = []
+    for j, label in enumerate(col_labels):
+        body.append(_text(left + j * (cw + gap) + cw / 2, top - 12, label, "c-muted", "middle", 13))
+    for i, label in enumerate(row_labels):
+        body.append(_text(left - 12, top + i * (ch + gap) + ch / 2 + 5, label, "c-muted", "end", 13))
+    for k, (value, label, role) in enumerate(cells):
+        i, j = divmod(k, 2)
+        x, y = left + j * (cw + gap), top + i * (ch + gap)
+        body.append(f'<rect x="{x}" y="{y}" width="{cw}" height="{ch}" rx="14" class="c-cell c-cell-{role}"/>')
+        body.append(_text(x + cw / 2, y + ch / 2 + 2, value, f"c-num-{role}", "middle", 26, 700))
+        body.append(_text(x + cw / 2, y + ch / 2 + 26, label, "c-muted", "middle", 12))
+    y = top + 2 * ch + gap + 34
+    x = left
+    for name, value in footer:
+        body.append(_text(x, y, f"{name} {value}", "c-text", "start", 14, 700))
+        x += 34 + 8.2 * len(f"{name} {value}")
+    return _svg(y + 16, title, body)
+
+
+def lines(title: str, points: list[dict], series: list[tuple[str, str, str]], marker_x: float, marker_label: str,
+          x_label: str, x_max: float = 40.0) -> str:
+    """Line chart over x = alerts per day; series = [(key in each point, name, css class)], y in 0..1;
+    a dashed vertical marker (the frozen threshold) with its label."""
+    left, top, plot_w, plot_h = 60, 16, WIDTH - 60 - 30, 250
+    x = lambda v: left + plot_w * v / x_max  # noqa: E731
+    y = lambda v: top + plot_h * (1 - v)  # noqa: E731
+    body = []
+    for t in (0, 0.25, 0.5, 0.75, 1.0):
+        body.append(f'<line x1="{left}" x2="{left + plot_w}" y1="{y(t):.1f}" y2="{y(t):.1f}" class="c-grid"/>')
+        body.append(_text(left - 8, y(t) + 4, f"{100 * t:.0f}%", "c-muted", "end", 11))
+    for t in range(0, int(x_max) + 1, 5):
+        body.append(_text(x(t), top + plot_h + 18, f"{t}", "c-muted", "middle", 11))
+    body.append(_text(left + plot_w / 2, top + plot_h + 38, x_label, "c-muted", "middle", 12))
+    body.append(f'<line x1="{left}" x2="{left + plot_w}" y1="{y(0):.1f}" y2="{y(0):.1f}" class="c-axis"/>')
+    for key, _, cls in series:
+        pts = " ".join(f"{x(p['alerts_per_day']):.1f},{y(p[key]):.1f}" for p in points if p["alerts_per_day"] <= x_max)
+        body.append(f'<polyline points="{pts}" fill="none" class="{cls}" stroke-width="2.5"/>')
+    body.append(f'<line x1="{x(marker_x):.1f}" x2="{x(marker_x):.1f}" y1="{top}" y2="{y(0):.1f}" class="c-limit"/>')
+    body.append(_text(x(marker_x) + 6, top + 12, marker_label, "c-text", "start", 12, 700))
+    out = []
+    lx = left
+    for _, name, cls in series:
+        out.append(f'<line x1="{lx}" x2="{lx + 22}" y1="{top + plot_h + 58}" y2="{top + plot_h + 58}" class="{cls}" stroke-width="2.5"/>')
+        out.append(_text(lx + 28, top + plot_h + 62, name, "c-text", "start", 12))
+        lx += 60 + 7.5 * len(name)
+    return _svg(top + plot_h + 74, title, body + out)

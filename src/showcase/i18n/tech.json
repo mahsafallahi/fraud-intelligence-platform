@@ -13,5 +13,7 @@
  "chart.ttd": "median / p90 hours to the first alert; docs/phase8_results.md §1",
  "chart.redteam": "recall per original fraud transaction at the frozen threshold, 936 test fraud rows; docs/phase8_results.md §5",
  "chart.promo": "paired card bootstrap, 500 draws; recall-diff lower bound >= -0.03 required; docs/phase8_results.md §3",
- "notes": "Phase 7 deterministic baseline, model {model}, index {index}, generated {date}; not human-audited (docs/phase8_results.md §11)"
+ "notes": "Phase 7 deterministic baseline, model {model}, index {index}, generated {date}; not human-audited (docs/phase8_results.md §11)",
+ "chart.confusion": "confusion matrix at the frozen threshold, test quarter; derived from published counts: TP from docs/model_results.md §12a, alerts from docs/api_design.md §2, FP = alerts - TP, FN = fraud - TP, TN = transactions - alerts - FN",
+ "cm.f1": "F1"
 }

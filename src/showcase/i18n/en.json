@@ -88,5 +88,17 @@
  "limits.groups": "Daytime fraud and fraud on women's cards are caught less often than night-time fraud and fraud on men's cards.",
  "limits.notes": "The analyst notes were not reviewed by a human.",
  "limits.cost": "There is no real cost data; money figures that depend on costs are assumptions.",
- "limits.arabic": "The Arabic text is machine-translated."
+ "limits.arabic": "The Arabic text is machine-translated.",
+ "chart.confusion.title": "What the fraud alerts caught on the test quarter",
+ "chart.confusion.text": "At the threshold fixed on validation and applied unchanged. These counts are derived from the published results, not a new evaluation.",
+ "cm.pred_alert": "Alerted",
+ "cm.pred_none": "Not alerted",
+ "cm.act_fraud": "Actual fraud",
+ "cm.act_legit": "Legitimate",
+ "cm.tp": "fraud caught",
+ "cm.fn": "fraud missed",
+ "cm.fp": "false alerts",
+ "cm.tn": "legitimate, no alert",
+ "cm.precision": "Alerts that were fraud",
+ "cm.recall": "Fraud caught"
 }

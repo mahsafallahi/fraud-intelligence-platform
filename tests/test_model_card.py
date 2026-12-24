@@ -36,8 +36,20 @@ def items(text: str) -> list[tuple[int, str]]:
     return [(i, t) for i, t in out if t]
 
 
+DERIVED_MARK = "derived from published counts"
+
+
+def derived_numbers() -> set[str]:
+    """Numbers an item marked 'derived from published counts' may add: the confusion matrix
+    recomputed from the published counts (src/showcase/charts.py, checked in tests/test_charts.py)."""
+    from src.showcase.charts import confusion
+    c = confusion()
+    return {f"{c[k]:,}" for k in ("tp", "fp", "fn", "tn")} | {f"{c[k]:.3f}" for k in ("precision", "recall", "f1")}
+
+
 def unsourced(doc: Path) -> list[str]:
-    """Items whose numbers are not all found verbatim in the documents the item cites."""
+    """Items whose numbers are not all found verbatim in the documents the item cites (an item
+    marked 'derived from published counts' may also hold the recomputed confusion-matrix numbers)."""
     problems = []
     for i, item in items(doc.read_text(encoding="utf-8")):
         nums = numbers(item)
@@ -53,6 +65,8 @@ def unsourced(doc: Path) -> list[str]:
             continue
         text = "\n".join((PROJECT_ROOT / c).read_text(encoding="utf-8") for c in cited)
         absent = [n for n in nums if n not in text]
+        if DERIVED_MARK in item:
+            absent = [n for n in absent if n not in derived_numbers()]
         if absent:
             problems.append(f"{doc.name}:{i}: {absent} not in {cited}")
     return problems

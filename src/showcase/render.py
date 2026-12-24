@@ -20,7 +20,8 @@ import re
 import shutil
 from pathlib import Path
 
-from dashboard.brand import css_vars, isolate_numbers
+from dashboard.brand import chart_css, css_vars, isolate_numbers
+from src.showcase import charts as CH
 from src.showcase import content as C
 from src.showcase import svg
 
@@ -107,12 +108,7 @@ html[dir="rtl"] .tech {{ text-align: right; }}
 .chip-fraud {{ background: var(--fraud); color: var(--on-fraud); }}
 .figure {{ padding: .9rem 1.1rem; margin: 1rem 0; }}
 .chart {{ display: block; max-width: 100%; height: auto; font-family: Lato, Vazirmatn, sans-serif; }}
-.c-text {{ fill: var(--text); }} .c-muted {{ fill: var(--muted); }} .c-grid {{ stroke: var(--grid); stroke-width: 1; }}
-.c-axis {{ stroke: var(--muted); stroke-width: 1.5; }} .c-limit {{ stroke: var(--text); stroke-width: 2; stroke-dasharray: 5 4; }}
-.c-primary {{ fill: var(--model); }} .c-second {{ fill: var(--rule); }} .c-hl {{ fill: var(--highlight); }} .c-ok {{ fill: var(--ok); }}
-.c-fraud {{ fill: var(--fraud); }} .c-fraud-stroke {{ stroke: var(--fraud); }} .c-alarm {{ fill: var(--highlight); }}
-.c-alarm-text {{ fill: var(--text); }} .c-ci {{ stroke-width: 3; }} .c-ok-stroke {{ stroke: var(--ok); }} .c-alarm-stroke {{ stroke: var(--highlight); }}
-.c-frame {{ fill: none; stroke: var(--line); stroke-width: 1; }}
+{chart_css()}
 .note {{ padding: .4rem 1rem 1rem; margin: 1rem 0;
          direction: ltr; text-align: left; font-family: Lato, Vazirmatn, sans-serif; }}
 .note h3 {{ font-size: 1.05rem; }} .note h4 {{ font-size: .95rem; margin: .8rem 0 .2rem; }}
@@ -222,6 +218,17 @@ def figure(p: Page, key: str, chart: str) -> str:
             f'{p.tech_line(f"chart.{key}")}{chart}</section>')
 
 
+def confusion_chart(p: Page) -> str:
+    s, c = p.s, CH.confusion()
+    t = lambda k: s[k] if p.lang not in RTL else isolate_numbers(s[k])  # noqa: E731
+    return svg.matrix(s["chart.confusion.title"], (t("cm.pred_alert"), t("cm.pred_none")),
+                      (t("cm.act_fraud"), t("cm.act_legit")),
+                      [(f"{c['tp']:,}", t("cm.tp"), "ok"), (f"{c['fn']:,}", t("cm.fn"), "fraud"),
+                       (f"{c['fp']:,}", t("cm.fp"), "hl"), (f"{c['tn']:,}", t("cm.tn"), "plain")],
+                      [(t("cm.precision"), f"{c['precision']:.3f}"), (t("cm.recall"), f"{c['recall']:.3f}"),
+                       (p.tech["cm.f1"], f"{c['f1']:.3f}")])
+
+
 def page_results(p: Page) -> str:
     s = p.s
     models = svg.hbars(s["chart.models.title"], [(s[f"model.{m}"], [r, d]) for m, r, d in C.MODELS],
@@ -236,7 +243,7 @@ def page_results(p: Page) -> str:
                     row_classes=[["c-primary"] if a == "none" else ["c-fraud"] for a, _ in C.REDTEAM])
     promo = svg.forest(s["chart.promo.title"], [(s[f"promo.{k}"], d, lo, hi, ok) for k, d, lo, hi, ok in C.PROMOTIONS],
                        C.PROMOTION_LIMIT, s["promo.limit"], (s["promo.promoted"], s["promo.not_promoted"]))
-    return "".join([figure(p, "models", models), figure(p, "ttd", ttd), figure(p, "redteam", red),
+    return "".join([figure(p, "confusion", confusion_chart(p)), figure(p, "models", models), figure(p, "ttd", ttd), figure(p, "redteam", red),
                     figure(p, "promo", promo)])
 
 

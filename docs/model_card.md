@@ -68,6 +68,12 @@ people, a real bank or a real fraud rate.
 | Frozen threshold, as served: 969 alerts, 10.5 per day | 0.855 | 0.936 | 0.826 | — | `docs/model_results.md` §12; `docs/api_design.md` §2 |
 | Fixed budget of 1,082 alerts (11.8 per day), offline comparison only | 0.885 | 0.949 | 0.765 | 0.918 | `docs/model_results.md` §12 |
 
+- Confusion matrix at the frozen threshold on the test quarter, *derived from published counts*
+  (969 alerts, `docs/api_design.md` §2; 800 fraud caught, recall 0.855 and precision 0.826,
+  `docs/model_results.md` §12a; 281,521 transactions and 936 fraud, `docs/model_results.md` §12):
+  TP 800, FP 169, FN 136, TN 280,416; precision 0.826, recall 0.855, F1 0.840. Not a new
+  evaluation: FP = alerts − TP, FN = fraud − TP, TN = transactions − alerts − FN, recomputed by
+  `tests/test_charts.py`.
 - The frozen-threshold figures were reproduced by the Phase 8 replay: recall 0.8547, dollar
   recall 0.9357. *Source:* `docs/phase8_results.md` §5.
 - Calibration on test: mean predicted 0.352% raw and 0.346% calibrated vs 0.333% observed;
