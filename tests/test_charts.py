@@ -57,7 +57,7 @@ def test_site_results_page_shows_the_matrix_in_every_language():
 
 
 def test_readme_images_exist_and_are_png():
-    for name in ("confusion_matrix.png",):
+    for name in ("confusion_matrix.png", "threshold_curve.png"):
         data = (PROJECT_ROOT / "docs" / "img" / name).read_bytes()
         assert data[:8] == b"\x89PNG\r\n\x1a\n", name
         assert b"Software" not in data[:4096], name             # no library/version stamp
@@ -68,3 +68,62 @@ def test_readme_script_uses_only_the_chart_module_and_bundled_lato():
     assert "from src.showcase import charts as CH" in src and "dashboard/static/fonts" in src.replace("\\", "/") \
         or '"dashboard" / "static" / "fonts" / "lato"' in src
     assert not re.search(r"\b(800|169|136|280,?416)\b", src), "numbers must come from src/showcase/charts.py"
+
+
+# ---------------------------------------------------------------- b) threshold curve, validation only
+def test_frozen_point_reconciles_with_the_published_validation_figures():
+    c = CH.threshold_curve()
+    f = c["frozen"]
+    for key, (path, literal) in CH.CURVE_SOURCES.items():
+        assert literal in doc(path), key
+    assert c["period"] == "2020-07-01 .. 2020-09-23" and c["days"] == 85
+    assert (c["rows"], c["fraud"]) == (228_187, 979)
+    assert (f["alerts"], f["fraud_caught"], f["recall"], f["dollar_recall"], f["precision"]) == (1000, 830, 0.8478, 0.9382, 0.83)
+    assert round(f["dollars_caught"]) == 484_351
+    import json
+    assert f["threshold"] == json.loads(doc("models/F/threshold.json"))["value"]
+
+
+def test_curve_points_are_monotone_and_inside_the_validation_capacity_range():
+    pts = CH.threshold_curve()["points"]
+    assert len(pts) == 20
+    for a, b in zip(pts, pts[1:]):
+        assert a["alerts"] < b["alerts"] and a["recall"] <= b["recall"] and a["dollar_recall"] <= b["dollar_recall"]
+    assert all(0 < p["recall"] <= 1 and 0 < p["dollar_recall"] <= 1 for p in pts)
+
+
+def synthetic_export(root):
+    import pandas as pd
+    root.mkdir(parents=True)
+    ts = pd.to_datetime(["2020-06-30 23:59:59", "2020-07-01 00:00:00", "2020-08-15 12:00:00", "2020-09-23 23:59:59",
+                         "2020-09-24 00:00:01", "2020-10-01 00:00:00", "2020-12-31 23:00:00"])
+    tx = pd.DataFrame({"trans_num": [f"t{i}" for i in range(7)], "trans_ts": ts, "amt": [10.0] * 7,
+                       "is_fraud": [1, 1, 0, 1, 1, 1, 1]})
+    tx.to_parquet(root / "fact_transactions.parquet", index=False)
+    pd.DataFrame({"trans_num": tx["trans_num"], "probability_raw": [0.9, 0.8, 0.1, 0.5, 0.9, 0.9, 0.9]}).to_parquet(
+        root / "fact_scores.parquet", index=False)
+    return root
+
+
+def test_loader_reads_validation_rows_only(tmp_path):
+    from src.showcase.threshold_curve import TEST_START, load_validation
+    df = load_validation(synthetic_export(tmp_path / "export"))
+    assert sorted(df["trans_num"]) == ["t1", "t2", "t3"]                     # 06-30, 09-24 and the test rows excluded
+    assert df["trans_ts"].max() < TEST_START
+
+
+@pytest.mark.gold
+def test_committed_curve_equals_a_recomputation_from_the_export():
+    from src.showcase import threshold_curve as TC
+    if not (TC.EXPORT / "fact_scores.parquet").is_file():
+        pytest.skip("gold: data/powerbi/all/ export missing")
+    df = TC.load_validation()
+    assert df["trans_ts"].max() < TC.TEST_START and len(df) == 228_187
+    assert TC.curve(df) == CH.threshold_curve()
+
+
+def test_site_shows_the_curve_with_the_frozen_threshold():
+    for lang in ("fa", "en", "ar"):
+        html = doc(f"site/{lang}/results.html")
+        assert html.count('class="c-line-model"') >= 2 and 'class="c-limit"' in html, lang
+        assert "1,000" in html and "84.8%" in html, lang

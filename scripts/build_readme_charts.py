@@ -19,6 +19,7 @@ import matplotlib  # noqa: E402
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.ticker  # noqa: E402,F401
 from matplotlib import font_manager  # noqa: E402
 from matplotlib.patches import FancyBboxPatch  # noqa: E402
 
@@ -78,7 +79,33 @@ def confusion_png() -> Path:
     return save(fig, "confusion_matrix.png")
 
 
-BUILDERS = [confusion_png]
+def curve_png() -> Path:
+    c = CH.threshold_curve()
+    f = c["frozen"]
+    fig = figure(7.2, 4.4, "More alerts per day catch more fraud (validation only)",
+                 f"Validation {c['period']}; the dashed line is the threshold frozen on validation.")
+    ax = fig.add_axes([0.1, 0.17, 0.86, 0.6], facecolor=T["card"])
+    xs = [p["alerts_per_day"] for p in c["points"]]
+    ax.plot(xs, [p["recall"] for p in c["points"]], color=P["model"], linewidth=2.2, label="Recall (share of fraud caught)")
+    ax.plot(xs, [p["dollar_recall"] for p in c["points"]], color=P["rule"], linewidth=2.2, linestyle=(0, (6, 3)),
+            label="Dollar recall (share of fraud money caught)")
+    ax.axvline(f["alerts_per_day"], color=P["text"], linewidth=1.4, linestyle=(0, (4, 3)))
+    ax.plot([f["alerts_per_day"]], [f["recall"]], "o", color=P["model"], markersize=6)
+    ax.annotate(f"Frozen threshold: {f['alerts']:,} alerts, {f['fraud_caught']} caught, recall {f['recall']:.3f}",
+                (f["alerts_per_day"], 0.45), xytext=(8, 0), textcoords="offset points", fontsize=10.5,
+                fontweight="bold", color=P["text"], va="center")
+    ax.set_xlim(0, 40)
+    ax.set_ylim(0, 1.02)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+    ax.set_xlabel("Alerts per day")
+    ax.grid(True, color=P["text"], alpha=T["grid_alpha"], linewidth=0.8)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.legend(loc="lower right", bbox_to_anchor=(1.0, 0.02), frameon=False, fontsize=10)
+    return save(fig, "threshold_curve.png")
+
+
+BUILDERS = [confusion_png, curve_png]
 
 
 def main() -> int:

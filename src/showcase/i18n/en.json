@@ -100,5 +100,11 @@
  "cm.fp": "false alerts",
  "cm.tn": "legitimate, no alert",
  "cm.precision": "Alerts that were fraud",
- "cm.recall": "Fraud caught"
+ "cm.recall": "Fraud caught",
+ "chart.curve.title": "More fraud alerts per day catch more fraud (validation period)",
+ "chart.curve.text": "Each point is a threshold. The dashed line is the threshold frozen on validation and used unchanged on the test quarter. Only validation data is used here.",
+ "curve.x": "Fraud alerts per day",
+ "curve.recall": "Share of fraud caught",
+ "curve.dollar": "Share of fraud money caught",
+ "curve.frozen": "Frozen threshold: {n} alerts, {r} of fraud caught"
 }

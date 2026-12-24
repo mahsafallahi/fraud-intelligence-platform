@@ -1,0 +1,178 @@
+{
+  "period": "2020-07-01 .. 2020-09-23",
+  "days": 85,
+  "rows": 228187,
+  "fraud": 979,
+  "frozen": {
+    "alerts": 1000,
+    "alerts_per_day": 11.7647,
+    "fraud_caught": 830,
+    "recall": 0.8478,
+    "dollar_recall": 0.9382,
+    "precision": 0.83,
+    "threshold": 0.2940968658100669,
+    "dollars_caught": 484351.27
+  },
+  "points": [
+    {
+      "alerts": 170,
+      "alerts_per_day": 2.0,
+      "fraud_caught": 170,
+      "recall": 0.1736,
+      "dollar_recall": 0.1881,
+      "precision": 1.0
+    },
+    {
+      "alerts": 255,
+      "alerts_per_day": 3.0,
+      "fraud_caught": 255,
+      "recall": 0.2605,
+      "dollar_recall": 0.2867,
+      "precision": 1.0
+    },
+    {
+      "alerts": 340,
+      "alerts_per_day": 4.0,
+      "fraud_caught": 340,
+      "recall": 0.3473,
+      "dollar_recall": 0.3758,
+      "precision": 1.0
+    },
+    {
+      "alerts": 425,
+      "alerts_per_day": 5.0,
+      "fraud_caught": 425,
+      "recall": 0.4341,
+      "dollar_recall": 0.4723,
+      "precision": 1.0
+    },
+    {
+      "alerts": 510,
+      "alerts_per_day": 6.0,
+      "fraud_caught": 510,
+      "recall": 0.5209,
+      "dollar_recall": 0.573,
+      "precision": 1.0
+    },
+    {
+      "alerts": 595,
+      "alerts_per_day": 7.0,
+      "fraud_caught": 593,
+      "recall": 0.6057,
+      "dollar_recall": 0.6836,
+      "precision": 0.9966
+    },
+    {
+      "alerts": 680,
+      "alerts_per_day": 8.0,
+      "fraud_caught": 669,
+      "recall": 0.6834,
+      "dollar_recall": 0.784,
+      "precision": 0.9838
+    },
+    {
+      "alerts": 765,
+      "alerts_per_day": 9.0,
+      "fraud_caught": 732,
+      "recall": 0.7477,
+      "dollar_recall": 0.8539,
+      "precision": 0.9569
+    },
+    {
+      "alerts": 850,
+      "alerts_per_day": 10.0,
+      "fraud_caught": 779,
+      "recall": 0.7957,
+      "dollar_recall": 0.8999,
+      "precision": 0.9165
+    },
+    {
+      "alerts": 935,
+      "alerts_per_day": 11.0,
+      "fraud_caught": 812,
+      "recall": 0.8294,
+      "dollar_recall": 0.9235,
+      "precision": 0.8684
+    },
+    {
+      "alerts": 1020,
+      "alerts_per_day": 12.0,
+      "fraud_caught": 834,
+      "recall": 0.8519,
+      "dollar_recall": 0.9408,
+      "precision": 0.8176
+    },
+    {
+      "alerts": 1105,
+      "alerts_per_day": 13.0,
+      "fraud_caught": 857,
+      "recall": 0.8754,
+      "dollar_recall": 0.9537,
+      "precision": 0.7756
+    },
+    {
+      "alerts": 1190,
+      "alerts_per_day": 14.0,
+      "fraud_caught": 880,
+      "recall": 0.8989,
+      "dollar_recall": 0.9633,
+      "precision": 0.7395
+    },
+    {
+      "alerts": 1360,
+      "alerts_per_day": 16.0,
+      "fraud_caught": 894,
+      "recall": 0.9132,
+      "dollar_recall": 0.972,
+      "precision": 0.6574
+    },
+    {
+      "alerts": 1530,
+      "alerts_per_day": 18.0,
+      "fraud_caught": 906,
+      "recall": 0.9254,
+      "dollar_recall": 0.9799,
+      "precision": 0.5922
+    },
+    {
+      "alerts": 1700,
+      "alerts_per_day": 20.0,
+      "fraud_caught": 919,
+      "recall": 0.9387,
+      "dollar_recall": 0.9852,
+      "precision": 0.5406
+    },
+    {
+      "alerts": 2125,
+      "alerts_per_day": 25.0,
+      "fraud_caught": 930,
+      "recall": 0.9499,
+      "dollar_recall": 0.9878,
+      "precision": 0.4376
+    },
+    {
+      "alerts": 2550,
+      "alerts_per_day": 30.0,
+      "fraud_caught": 939,
+      "recall": 0.9591,
+      "dollar_recall": 0.99,
+      "precision": 0.3682
+    },
+    {
+      "alerts": 2975,
+      "alerts_per_day": 35.0,
+      "fraud_caught": 949,
+      "recall": 0.9694,
+      "dollar_recall": 0.9946,
+      "precision": 0.319
+    },
+    {
+      "alerts": 3400,
+      "alerts_per_day": 40.0,
+      "fraud_caught": 954,
+      "recall": 0.9745,
+      "dollar_recall": 0.9949,
+      "precision": 0.2806
+    }
+  ]
+}

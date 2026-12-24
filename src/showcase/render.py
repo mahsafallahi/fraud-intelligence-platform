@@ -59,6 +59,13 @@ class Page:
             kw = {k: v if ARABIC_LETTER.search(str(v)) else f"{LRI}{v}{PDI}" for k, v in kw.items()}
         return html.escape(s.format(**kw) if kw else s)
 
+    def raw(self, key: str, **kw) -> str:
+        """Like t() but not HTML-escaped (for SVG text, which svg.py escapes itself)."""
+        s = isolate_numbers(self.s[key]) if self.lang in RTL else self.s[key]
+        if kw and self.lang in RTL:
+            kw = {k: v if ARABIC_LETTER.search(str(v)) else f"{LRI}{v}{PDI}" for k, v in kw.items()}
+        return s.format(**kw) if kw else s
+
     def tech_line(self, key: str, **kw) -> str:
         s = self.tech[key]
         return f'<p class="tech" lang="en" dir="ltr">{html.escape(s.format(**kw) if kw else s)}</p>'
@@ -229,6 +236,16 @@ def confusion_chart(p: Page) -> str:
                        (p.tech["cm.f1"], f"{c['f1']:.3f}")])
 
 
+def curve_chart(p: Page) -> str:
+    s, c = p.s, CH.threshold_curve()
+    t = lambda k: s[k] if p.lang not in RTL else isolate_numbers(s[k])  # noqa: E731
+    f = c["frozen"]
+    return svg.lines(s["chart.curve.title"], c["points"],
+                     [("recall", t("curve.recall"), "c-line-model"), ("dollar_recall", t("curve.dollar"), "c-line-rule")],
+                     f["alerts_per_day"], p.raw("curve.frozen", n=f"{f['alerts']:,}", r=f"{100 * f['recall']:.1f}%"),
+                     t("curve.x"), marker_y=f["recall"])
+
+
 def page_results(p: Page) -> str:
     s = p.s
     models = svg.hbars(s["chart.models.title"], [(s[f"model.{m}"], [r, d]) for m, r, d in C.MODELS],
@@ -243,7 +260,7 @@ def page_results(p: Page) -> str:
                     row_classes=[["c-primary"] if a == "none" else ["c-fraud"] for a, _ in C.REDTEAM])
     promo = svg.forest(s["chart.promo.title"], [(s[f"promo.{k}"], d, lo, hi, ok) for k, d, lo, hi, ok in C.PROMOTIONS],
                        C.PROMOTION_LIMIT, s["promo.limit"], (s["promo.promoted"], s["promo.not_promoted"]))
-    return "".join([figure(p, "confusion", confusion_chart(p)), figure(p, "models", models), figure(p, "ttd", ttd), figure(p, "redteam", red),
+    return "".join([figure(p, "confusion", confusion_chart(p)), figure(p, "curve", curve_chart(p)), figure(p, "models", models), figure(p, "ttd", ttd), figure(p, "redteam", red),
                     figure(p, "promo", promo)])
 
 

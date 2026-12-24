@@ -111,7 +111,7 @@ def matrix(title: str, col_labels: tuple[str, str], row_labels: tuple[str, str],
 
 
 def lines(title: str, points: list[dict], series: list[tuple[str, str, str]], marker_x: float, marker_label: str,
-          x_label: str, x_max: float = 40.0) -> str:
+          x_label: str, x_max: float = 40.0, marker_y: float | None = None) -> str:
     """Line chart over x = alerts per day; series = [(key in each point, name, css class)], y in 0..1;
     a dashed vertical marker (the frozen threshold) with its label."""
     left, top, plot_w, plot_h = 60, 16, WIDTH - 60 - 30, 250
@@ -129,7 +129,9 @@ def lines(title: str, points: list[dict], series: list[tuple[str, str, str]], ma
         pts = " ".join(f"{x(p['alerts_per_day']):.1f},{y(p[key]):.1f}" for p in points if p["alerts_per_day"] <= x_max)
         body.append(f'<polyline points="{pts}" fill="none" class="{cls}" stroke-width="2.5"/>')
     body.append(f'<line x1="{x(marker_x):.1f}" x2="{x(marker_x):.1f}" y1="{top}" y2="{y(0):.1f}" class="c-limit"/>')
-    body.append(_text(x(marker_x) + 6, top + 12, marker_label, "c-text", "start", 12, 700))
+    if marker_y is not None:
+        body.append(f'<circle cx="{x(marker_x):.1f}" cy="{y(marker_y):.1f}" r="5" class="c-primary"/>')
+    body.append(_text(x(marker_x) + 8, y(0.12), marker_label, "c-text", "start", 12, 700))
     out = []
     lx = left
     for _, name, cls in series:
