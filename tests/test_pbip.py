@@ -28,7 +28,18 @@ def test_committed_project_equals_the_generator():
                  and p.relative_to(OUT).as_posix() not in binary}
     assert set(committed) == set(FILES), sorted(set(committed) ^ set(FILES))
     for rel, data in binary.items():
-        assert (OUT / rel).read_bytes() == data, f"run scripts/build_powerbi_project.py: {rel}"
+        assert same_image((OUT / rel).read_bytes(), data), f"run scripts/build_powerbi_project.py: {rel}"
+
+
+def same_image(a: bytes, b: bytes, tolerance: int = 2) -> bool:
+    """Equal decoded pixels (within a small tolerance): PNG bytes differ between zlib builds
+    (Windows vs Linux wheels), so the committed file is compared by its pixels, not its bytes."""
+    import io
+
+    import numpy as np
+    from PIL import Image
+    x, y = (np.asarray(Image.open(io.BytesIO(d)).convert("RGB"), dtype=int) for d in (a, b))
+    return x.shape == y.shape and int(np.abs(x - y).max()) <= tolerance
     stale = [k for k in FILES if committed[k] != FILES[k]]
     assert not stale, f"run scripts/build_powerbi_project.py: {stale[:5]}"
 
