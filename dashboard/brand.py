@@ -8,6 +8,7 @@ Kept free of Streamlit so the site generator and scripts can import it.
 """
 
 import json
+import re
 from pathlib import Path
 
 THEME_FILE = Path(__file__).resolve().parents[1] / "src" / "showcase" / "theme.json"
@@ -21,6 +22,17 @@ GLOSSARY = {
     "ar": {"alert": "تنبيه", "warning": "تحذير", "alarm": "إنذار"},
     "en": {"alert": "alert", "warning": "warning", "alarm": "alarm"},
 }
+
+
+LRI, PDI = chr(0x2066), chr(0x2069)      # Unicode left-to-right isolate and its end
+NUMBER = re.compile(r"(?<![\w{\u2066])[-+\u2212$]?\d(?:[\d.,:/]*\d)?%?(?![\w}])")
+
+
+def isolate_numbers(template: str) -> str:
+    """Wrap every literal number in a right-to-left sentence as a left-to-right isolate
+    (LRI ... PDI), so "0.333%" never renders as "%0.333" and "-0.03" keeps its sign in front.
+    Placeholders ({name}) are left alone; their values are isolated when they are filled in."""
+    return NUMBER.sub(lambda m: LRI + m.group(0) + PDI, template)
 
 
 def _palette(t: dict) -> dict:

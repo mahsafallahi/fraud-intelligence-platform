@@ -277,6 +277,14 @@ def pages() -> list[tuple[str, str, list[dict]]]:
             ("p5_state_map", "5 State risk map", p5)]
 
 
+# Fonts: Persian titles in the owner's local Persian font by NAME only (never a file; falls back
+# to Segoe UI where it is not installed); numbers and labels in Lato, installed in Windows on
+# the owner's laptop, with Segoe UI as the fallback.
+PERSIAN_TITLE_FONT = "'Shazde-NoEn', 'Shazde', 'Segoe UI'"
+NUMBER_FONT = "'Lato', 'Segoe UI'"
+TEXT_FONTS = {"title": PERSIAN_TITLE_FONT, "header": PERSIAN_TITLE_FONT, "callout": NUMBER_FONT, "label": NUMBER_FONT}
+
+
 def theme() -> dict:
     """Velvet Rouge light from src/showcase/theme.json. The fraud colour is not a data colour (so no
     ordinary series turns red); visuals that show fraud set it explicitly."""
@@ -284,7 +292,9 @@ def theme() -> dict:
     p = PALETTE["light"]
     return {"name": "Velvet Rouge", "dataColors": [p["model"], p["rule"], p["highlight"], p["ok"], p["muted"], p["line"]],
             "background": p["page"], "foreground": p["text"], "tableAccent": p["model"],
-            "good": p["ok"], "neutral": p["warning"], "bad": p["alarm"]}
+            "good": p["ok"], "neutral": p["warning"], "bad": p["alarm"],
+            "textClasses": {k: {"fontFace": face, "color": p["text"] if k != "label" else p["muted"]}
+                            for k, face in TEXT_FONTS.items()}}
 
 
 def report_files() -> dict[str, str]:

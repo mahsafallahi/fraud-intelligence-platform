@@ -7,8 +7,7 @@
 :root[data-theme="dark"] { --page: #050505; --card: #141414; --raised: #141414; --line: #6A6A6A; --text: #F2F2EE; --muted: #A3A3A3; --primary: #F2F2EE; --on-primary: #050505; --model: #F2F2EE; --rule: #777777; --highlight: #A3A3A3; --fraud: #E0475E; --on-fraud: #050505; --ok: #6EE7B7; --warning: #A3A3A3; --alarm: #F2F2EE; --on-status: #050505; --track: #2F2F2E; --glass: rgba(20,20,20,0.4); --glass-strong: rgba(20,20,20,0.66); --glass-line: rgba(163,163,163,0.22); --grid: rgba(242,242,238,0.12); --shadow: 0 10px 30px rgba(0,0,0,.45); --blobs: radial-gradient(46vw 46vw at 2% 0%, rgba(42,42,42,0.35) 0%, rgba(42,42,42,0) 70%), radial-gradient(40vw 40vw at 100% 40%, rgba(178,30,53,0.12) 0%, rgba(178,30,53,0) 70%), radial-gradient(38vw 38vw at 45% 104%, rgba(58,58,58,0.3) 0%, rgba(58,58,58,0) 70%);  color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; background-color: var(--page); background-image: var(--blobs); background-attachment: fixed;
-       color: var(--text); font: 16px/1.6 Vazirmatn, Lato, sans-serif; }
-html[lang="en"] body { font-family: Lato, Vazirmatn, sans-serif; }
+       color: var(--text); font: 16px/1.6 Lato, Vazirmatn, sans-serif; }
 .wrap { max-width: 1040px; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
 header.top { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; }
 nav.pages a { display: inline-block; padding: .3rem .8rem; margin: .1rem; border-radius: 999px; color: var(--text);
@@ -36,7 +35,7 @@ html[dir="rtl"] .tech { text-align: right; }
 .chip-ok { background: var(--ok); } .chip-warning { background: var(--warning); } .chip-alarm { background: var(--alarm); }
 .chip-fraud { background: var(--fraud); color: var(--on-fraud); }
 .figure { padding: .9rem 1.1rem; margin: 1rem 0; }
-.chart { display: block; max-width: 100%; height: auto; font-family: Vazirmatn, Lato, sans-serif; }
+.chart { display: block; max-width: 100%; height: auto; font-family: Lato, Vazirmatn, sans-serif; }
 .c-text { fill: var(--text); } .c-muted { fill: var(--muted); } .c-grid { stroke: var(--grid); stroke-width: 1; }
 .c-axis { stroke: var(--muted); stroke-width: 1.5; } .c-limit { stroke: var(--text); stroke-width: 2; stroke-dasharray: 5 4; }
 .c-primary { fill: var(--model); } .c-second { fill: var(--rule); } .c-hl { fill: var(--highlight); } .c-ok { fill: var(--ok); }

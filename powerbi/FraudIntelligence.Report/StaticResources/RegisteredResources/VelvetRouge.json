@@ -13,5 +13,23 @@
   "tableAccent": "#252525",
   "good": "#047152",
   "neutral": "#4A4A4A",
-  "bad": "#050505"
+  "bad": "#050505",
+  "textClasses": {
+    "title": {
+      "fontFace": "'Shazde-NoEn', 'Shazde', 'Segoe UI'",
+      "color": "#050505"
+    },
+    "header": {
+      "fontFace": "'Shazde-NoEn', 'Shazde', 'Segoe UI'",
+      "color": "#050505"
+    },
+    "callout": {
+      "fontFace": "'Lato', 'Segoe UI'",
+      "color": "#050505"
+    },
+    "label": {
+      "fontFace": "'Lato', 'Segoe UI'",
+      "color": "#4A4A4A"
+    }
+  }
 }

@@ -16,10 +16,11 @@ gatherUsageStats = false
 toolbarMode = "minimal"
 
 [theme]
-# Vazirmatn carries Persian and Arabic and also Latin glyphs; English switches to Lato in
-# dashboard/ui.py. Both are declared below and served from app/static/.
-font = "Vazirmatn, Lato, sans-serif"
-headingFont = "Vazirmatn, Lato, sans-serif"
+# Lato first, so English text and every digit are Lato; Persian and Arabic letters fall through
+# to Vazirmatn. Both are declared below and served from app/static/. For Persian, dashboard/ui.py
+# adds the owner's local Persian font by local() name only (see dashboard/static/fonts/SOURCES.md).
+font = "Lato, Vazirmatn, sans-serif"
+headingFont = "Lato, Vazirmatn, sans-serif"
 baseRadius = "0.6rem"
 
 [[theme.fontFaces]]

@@ -20,7 +20,7 @@ import re
 import shutil
 from pathlib import Path
 
-from dashboard.brand import css_vars
+from dashboard.brand import css_vars, isolate_numbers
 from src.showcase import content as C
 from src.showcase import svg
 
@@ -33,6 +33,7 @@ I18N = Path(__file__).resolve().parent / "i18n"
 FONTS = PROJECT_ROOT / "dashboard" / "static" / "fonts"
 NOTES = PROJECT_ROOT / "dashboard" / "notes" / "pregenerated.json"
 LRI, PDI = chr(0x2066), chr(0x2069)
+LOCAL_ONLY_MARKER = "<!-- local-only fonts: not copied to the site -->"
 ARABIC_LETTER = re.compile(f"[{chr(0x0600)}-{chr(0x06FF)}]")
 
 
@@ -51,6 +52,8 @@ class Page:
     def t(self, key: str, **kw) -> str:
         """Escaped string; in RTL, inserted values without Persian/Arabic letters are isolated LTR."""
         s = self.s[key]
+        if self.lang in RTL:
+            s = isolate_numbers(s)
         if kw and self.lang in RTL:
             kw = {k: v if ARABIC_LETTER.search(str(v)) else f"{LRI}{v}{PDI}" for k, v in kw.items()}
         return html.escape(s.format(**kw) if kw else s)
@@ -75,8 +78,7 @@ def css() -> str:
 :root[data-theme="dark"] {{ {vars_(dark)} color-scheme: dark; }}
 * {{ box-sizing: border-box; }}
 body {{ margin: 0; background-color: var(--page); background-image: var(--blobs); background-attachment: fixed;
-       color: var(--text); font: 16px/1.6 Vazirmatn, Lato, sans-serif; }}
-html[lang="en"] body {{ font-family: Lato, Vazirmatn, sans-serif; }}
+       color: var(--text); font: 16px/1.6 Lato, Vazirmatn, sans-serif; }}
 .wrap {{ max-width: 1040px; margin: 0 auto; padding: 1rem 1.25rem 3rem; }}
 header.top {{ display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; }}
 nav.pages a {{ display: inline-block; padding: .3rem .8rem; margin: .1rem; border-radius: 999px; color: var(--text);
@@ -104,7 +106,7 @@ html[dir="rtl"] .tech {{ text-align: right; }}
 .chip-ok {{ background: var(--ok); }} .chip-warning {{ background: var(--warning); }} .chip-alarm {{ background: var(--alarm); }}
 .chip-fraud {{ background: var(--fraud); color: var(--on-fraud); }}
 .figure {{ padding: .9rem 1.1rem; margin: 1rem 0; }}
-.chart {{ display: block; max-width: 100%; height: auto; font-family: Vazirmatn, Lato, sans-serif; }}
+.chart {{ display: block; max-width: 100%; height: auto; font-family: Lato, Vazirmatn, sans-serif; }}
 .c-text {{ fill: var(--text); }} .c-muted {{ fill: var(--muted); }} .c-grid {{ stroke: var(--grid); stroke-width: 1; }}
 .c-axis {{ stroke: var(--muted); stroke-width: 1.5; }} .c-limit {{ stroke: var(--text); stroke-width: 2; stroke-dasharray: 5 4; }}
 .c-primary {{ fill: var(--model); }} .c-second {{ fill: var(--rule); }} .c-hl {{ fill: var(--highlight); }} .c-ok {{ fill: var(--ok); }}
@@ -330,7 +332,9 @@ def build(out: Path) -> list[Path]:
     (out / "fonts").mkdir(parents=True)
     for sub in ("vazirmatn", "lato"):
         shutil.copytree(FONTS / sub, out / "fonts" / sub)
-    shutil.copy2(FONTS / "SOURCES.md", out / "fonts" / "SOURCES.md")
+    sources = (FONTS / "SOURCES.md").read_text(encoding="utf-8")
+    public = sources.split(LOCAL_ONLY_MARKER)[0].rstrip() + "\n"       # the local-only font notes stay out of the site
+    (out / "fonts" / "SOURCES.md").write_text(public, encoding="utf-8", newline="\n")
     (out / "style.css").write_text(css(), encoding="utf-8", newline="\n")
     (out / "index.html").write_text(root_index(), encoding="utf-8", newline="\n")
     (out / ".nojekyll").write_text("", encoding="utf-8")

@@ -7,8 +7,8 @@ SIL Open Font License 1.1 (`OFL.txt` in each folder), used unmodified.
 
 | Font | Use | Official source (downloaded 2026-12-06) |
 |---|---|---|
-| Vazirmatn v33.003 (Regular, Medium, Bold; WOFF2) | Persian and Arabic | https://github.com/rastikerdar/vazirmatn, tag `v33.003`, `fonts/webfonts/` and `OFL.txt` |
-| Lato (Regular, Bold; TTF) | English | https://github.com/google/fonts, `ofl/lato/` (branch `main`) |
+| Vazirmatn v33.003 (Regular, Medium, Bold; WOFF2) | Arabic everywhere; Persian on the public site and as the dashboard's fallback | https://github.com/rastikerdar/vazirmatn, tag `v33.003`, `fonts/webfonts/` and `OFL.txt` |
+| Lato (Regular, Bold; TTF) | English text and every digit, in all three languages | https://github.com/google/fonts, `ofl/lato/` (branch `main`) |
 
 | File | Bytes | SHA-256 |
 |---|---|---|
@@ -19,3 +19,15 @@ SIL Open Font License 1.1 (`OFL.txt` in each folder), used unmodified.
 | `vazirmatn/Vazirmatn-Bold.woff2` | 51,020 | `836fae7d42d83faa249bc00e0099592be98a1fa260d22d82f269b6091e585627` |
 | `vazirmatn/Vazirmatn-Medium.woff2` | 51,128 | `3333e31188a2b628db8780ca22fd5aad85bc083ccee9beb8d4d52db18cb98d48` |
 | `vazirmatn/Vazirmatn-Regular.woff2` | 50,684 | `e382101336c6eb32cfb31381c027d02d2e0354bad08f6a395d4088beb3db3d91` |
+
+<!-- local-only fonts: not copied to the site -->
+
+## Local-only font (not distributed)
+
+| Font | Licence | Where it is used |
+|---|---|---|
+| Shazde-NoEn (fontiran.com), installed on the owner's laptop as family "Shazde" | Commercial; the owner's own licence, for local use only | Persian text in the local dashboard, loaded by name with CSS `local()` (dashboard/ui.py), falling back to Vazirmatn; the Power BI theme names the family, falling back to Segoe UI |
+
+No Shazde font file is in this repository, and the public site never references it
+(tests/test_fonts.py). It is not distributed in any form. Arabic text uses Vazirmatn, because
+Shazde mis-renders some Arabic marks. Persian text in Shazde is never smaller than 15 px.

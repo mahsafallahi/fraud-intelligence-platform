@@ -7,8 +7,8 @@ SIL Open Font License 1.1 (`OFL.txt` in each folder), used unmodified.
 
 | Font | Use | Official source (downloaded 2026-12-06) |
 |---|---|---|
-| Vazirmatn v33.003 (Regular, Medium, Bold; WOFF2) | Persian and Arabic | https://github.com/rastikerdar/vazirmatn, tag `v33.003`, `fonts/webfonts/` and `OFL.txt` |
-| Lato (Regular, Bold; TTF) | English | https://github.com/google/fonts, `ofl/lato/` (branch `main`) |
+| Vazirmatn v33.003 (Regular, Medium, Bold; WOFF2) | Arabic everywhere; Persian on the public site and as the dashboard's fallback | https://github.com/rastikerdar/vazirmatn, tag `v33.003`, `fonts/webfonts/` and `OFL.txt` |
+| Lato (Regular, Bold; TTF) | English text and every digit, in all three languages | https://github.com/google/fonts, `ofl/lato/` (branch `main`) |
 
 | File | Bytes | SHA-256 |
 |---|---|---|

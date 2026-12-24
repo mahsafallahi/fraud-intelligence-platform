@@ -36,7 +36,7 @@ from pathlib import Path
 import streamlit as st
 from streamlit.runtime.scriptrunner_utils.script_run_context import get_script_run_ctx
 
-from dashboard.brand import GLOSSARY, PALETTE, STATUSES, TEXT_PAIRS, css_vars  # noqa: F401  (re-exported)
+from dashboard.brand import GLOSSARY, PALETTE, STATUSES, TEXT_PAIRS, css_vars, isolate_numbers  # noqa: F401  (re-exported)
 
 LANGS = ("fa", "en", "ar")
 LANG_LABELS = {"fa": "فارسی", "en": "English", "ar": "العربية"}
@@ -90,9 +90,12 @@ def t(key: str, **kw) -> str:
     """The string for key in the current language; {name} placeholders are filled from kw.
 
     In Persian and Arabic, an inserted value without Persian/Arabic letters (a number, a
-    percentage, a date) is isolated left to right, so 8.2% never reads %8.2.
+    percentage, a date) and every literal number in the sentence are isolated left to right,
+    so 8.2% never reads %8.2.
     """
     s = strings(lang())[key]
+    if lang() in RTL:
+        s = isolate_numbers(s)
     if not kw:
         return s
     if lang() in RTL:
@@ -154,13 +157,19 @@ def bar_svg(p: float, colour: str, track: str) -> str:
 def css() -> str:
     """Fonts, direction, header, cards, chips and spacing for the current language and theme."""
     rtl = lang() in RTL
-    font = "Vazirmatn, Lato, sans-serif" if rtl else "Lato, Vazirmatn, sans-serif"
+    persian = lang() == "fa"
+    # Lato first everywhere, so English text and every digit are Lato; Persian letters fall through
+    # to the owner's local Persian font (Persian only), Arabic letters to the bundled Vazirmatn.
+    font = f'Lato, "{LOCAL_PERSIAN}", Vazirmatn, sans-serif' if persian else "Lato, Vazirmatn, sans-serif"
+    small = "15px" if persian else ".8rem"          # Persian text in the local font: never below 15 px
     direction = "rtl" if rtl else "ltr"
     align = "right" if rtl else "left"
     v = css_vars(theme_kind())
     root = " ".join(f"--fi-{k}: {x};" for k, x in v.items() if k != "blobs")
+    faces = local_persian_faces() if persian else ""
     return f"""
 <style>
+{faces}
 :root {{ {root} }}
 /* the page: soft blobs over the page colour */
 [data-testid="stApp"] {{ background-color: var(--fi-page); background-image: {v['blobs']};
@@ -179,7 +188,8 @@ header[data-testid="stHeader"] {{ display: none; }}
 [data-testid="stMainBlockContainer"] {{ padding-top: 1rem !important; }}
 /* charts, technical lines and number cells stay left to right */
 [data-testid="stVegaLiteChart"], [data-testid="stArrowVegaLiteChart"], .fi-ltr {{ direction: ltr; text-align: left; }}
-.fi-tech {{ direction: ltr; text-align: {align}; unicode-bidi: isolate; font-size: .78rem; color: var(--fi-muted); }}
+.fi-tech {{ direction: ltr; text-align: {align}; unicode-bidi: isolate; font-size: .78rem; color: var(--fi-muted);
+            font-family: Lato, Vazirmatn, sans-serif !important; }}
 /* a thin line in the model colour under the page title */
 .fi-brandline {{ height: 3px; width: 4rem; border-radius: 2px; margin: -.4rem 0 .9rem 0; background: var(--fi-model); }}
 /* glass cards */
@@ -189,9 +199,9 @@ header[data-testid="stHeader"] {{ display: none; }}
 .fi-card .fi-label {{ font-size: 1.05rem; font-weight: 600; line-height: 1.35; }}
 .fi-card .fi-value {{ font-size: 1.9rem; font-weight: 700; margin-top: .3rem; direction: ltr;
                       text-align: {align}; unicode-bidi: plaintext; }}
-.fi-card .fi-help {{ cursor: help; font-size: .85rem; color: var(--fi-muted); margin-inline-start: .35rem; }}
-.fi-card .fi-asof {{ font-size: .8rem; color: var(--fi-muted); margin-top: .35rem; }}
-.fi-chip {{ display: inline-block; border-radius: 999px; padding: .1rem .6rem; font-size: .8rem; font-weight: 600;
+.fi-card .fi-help {{ cursor: help; font-size: {small}; color: var(--fi-muted); margin-inline-start: .35rem; }}
+.fi-card .fi-asof {{ font-size: {small}; color: var(--fi-muted); margin-top: .35rem; }}
+.fi-chip {{ display: inline-block; border-radius: 999px; padding: .1rem .6rem; font-size: {small}; font-weight: 600;
             margin-top: .35rem; color: var(--fi-on-status); }}
 .fi-chip-ok {{ background: var(--fi-ok); }}
 .fi-chip-warning {{ background: var(--fi-warning); }}
@@ -206,10 +216,30 @@ div[data-testid="stElementContainer"]:has([data-testid="stDataFrame"]) {{ margin
 [data-testid="stBaseButton-segmented_controlActive"] {{ background: var(--fi-primary) !important;
   color: var(--fi-on-primary) !important; border-color: var(--fi-primary) !important; }}
 [data-testid="stSliderThumbValue"] {{ color: inherit !important; }}
+/* Persian: captions and widget labels at least 15 px */
+{"[data-testid='stCaptionContainer'], [data-testid='stWidgetLabel'] p {{ font-size: 15px !important; }}" if persian else ""}
 /* the English analyst note: its own left-to-right block */
 .st-key-fi_note, .st-key-fi_note [data-testid="stMarkdownContainer"] {{ direction: ltr; text-align: left; }}
 </style>
 """
+
+
+# The owner's licensed Persian font: installed on the owner's laptop only, never in the repository
+# and never on the public site. Loaded by name with local(); when it is missing the browser falls
+# back to the bundled Vazirmatn. The family is "Shazde" on the owner's machine (Windows font names,
+# checked 2026-12-24); "Shazde-NoEn" is the product name and is tried first.
+LOCAL_PERSIAN = "FiPersianLocal"
+LOCAL_PERSIAN_NAMES = {400: ("Shazde-NoEn", "Shazde Regular", "Shazde-Regular", "Shazde"),
+                       500: ("Shazde-NoEn Medium", "Shazde Medium", "Shazde-Medium"),
+                       700: ("Shazde-NoEn Bold", "Shazde Bold", "Shazde-Bold")}
+
+
+def local_persian_faces() -> str:
+    """@font-face rules for the local Persian font: local() sources only, no file, no URL."""
+    return "\n".join(
+        f"@font-face {{ font-family: \"{LOCAL_PERSIAN}\"; font-weight: {w}; font-display: swap; "
+        f"src: {', '.join(f'local(\"{n}\")' for n in names)}; }}"
+        for w, names in LOCAL_PERSIAN_NAMES.items())
 
 
 def theme_script(choice: str) -> str:
