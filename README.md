@@ -23,6 +23,28 @@ to the document it comes from, and `tests/test_readme.py` checks that it appears
 Model card: [docs/model_card.md](docs/model_card.md) · Datasheet: [docs/datasheet.md](docs/datasheet.md) ·
 Status: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)
 
+## What the analyst sees
+
+![Confusion matrix of model F at the frozen threshold on the test quarter, derived from published counts](docs/img/confusion_matrix.png)
+![Recall and dollar recall against alerts per day on the validation period, with the frozen threshold marked](docs/img/threshold_curve.png)
+![Global SHAP importance of model F on the validation period](docs/img/shap_importance.png)
+
+The images are drawn by `scripts/build_readme_charts.py` from published numbers only
+(`src/showcase/charts.py` names the source of each; the confusion matrix is derived from
+published counts and the curve uses validation rows only). The dashboard's Overview page and
+the site's results page show the same charts in Persian, English and Arabic.
+- **Reasons for each alert:** every fraud alert carries its strongest SHAP reasons in plain
+  words (for example amount, merchant category, night), so the analyst sees why the score is
+  high. Source: [model results](docs/model_results.md) §10.
+- **Expected loss vs probability ranking:** ranking by calibrated probability × amount catches
+  more fraud dollars but fewer fraud cases at lower precision; probability ranking stays the
+  primary rule, and both are reported. Source: [model results](docs/model_results.md) §7, §12.
+- **Alert notes with code-checked citations:** a local model drafts a short note for an alert
+  and cites regulation excerpts; code checks that every citation points to an excerpt that was
+  shown, not that each sentence is supported. The notes are not human-audited, and grounding was
+  the weakest part of the assistant. Sources: [RAG results](docs/rag_results.md),
+  [Phase 8 results](docs/phase8_results.md) §11.
+
 ## Decision intelligence: from score to decision
 
 A fraud score alone does not tell a bank what to do. This project turns the score into decisions
@@ -115,8 +137,12 @@ No vector database is used (the index is NumPy plus this project's own retrieval
 The scoring API and the assistant run behind per-user API keys (the store holds only a hash of
 each secret), rate limits and daily quotas, body and amount limits, response tiers (a public key
 sees the alert, a risk band and reason names; an analyst key the full response) and an
-allow-list for every log line. Every port listens on `127.0.0.1` only; nothing is published on
-a public server. Design and results: [Phase 9 design](docs/phase9_design.md) §1–6,
+allow-list for every log line. Everything runs on the owner's laptop and binds to `127.0.0.1`;
+there is no public server, by design: hosting costs money, free hosts' terms exclude users in
+sanctioned countries, and an open scoring endpoint would let a fraudster probe the threshold.
+Only the static site is published, on GitHub Pages (enabled by the owner), and it does no
+scoring: no server code and no data, only a few lines of script for the language and theme
+switch ([site](docs/site.md)). Design and results: [Phase 9 design](docs/phase9_design.md) §1–6,
 [Phase 9 results](docs/phase9_results.md).
 
 ## How to run
