@@ -58,17 +58,18 @@ def test_every_number_is_in_its_linked_source():
     assert unsourced_claims("- Recall 0.855 with no link.\n")
 
 
-def test_required_sections_links_and_placeholders():
+def test_required_sections_links_and_owner_sections():
     text = README.read_text(encoding="utf-8")
     for heading in ("## Decision intelligence", "## Architecture", "## Tech stack", "## What is in the repository, by phase",
                     "## Results at a glance", "## Security", "## How to run", "## What I did in each role",
                     "## How I worked with AI", "## Limitations", "## Licence and data terms"):
         assert heading in text, heading
     ai = text[text.index("## How I worked with AI"):text.index("## Limitations")]
-    assert "<!-- owner writes this section -->" in ai
+    assert "owner writes this section" not in text and "written by the project owner" not in text
     for h in ("### What I decided", "### What Claude Code built", "### How I checked it"):
         assert h in ai
-    assert "<!-- owner writes this section" in text[text.index("## What I did in each role"):text.index("## How I worked with AI")]
+    roles = text[text.index("## What I did in each role"):text.index("## How I worked with AI")]
+    assert "| Role | What I built and decided | Where to check |" in roles and "What I never delegate" in ai
     for link in ("docs/phase9_results.md", "docs/model_card.md", "docs/datasheet.md", "docs/prototype_to_product.md"):
         assert f"]({link})" in text, link
     for dag in ("bronze_transactions_daily", "bronze_reference_data", "gold_dbt", "replay_daily"):

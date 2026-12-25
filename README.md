@@ -219,18 +219,32 @@ docker compose --profile assistant up -d --build assistant   # POST http://local
 Publishing the site with GitHub Pages is a manual step for the owner: [site](docs/site.md).
 
 ## What I did in each role
-<!-- owner writes this section: the text follows in a separate step -->
-*This section is written by the project owner.*
+
+| Role | What I built and decided | Where to check |
+|---|---|---|
+| Data engineer | Daily ingestion of five sources into Bronze, Silver and Gold with Airflow; a strict Silver layer that fails loudly, with keyed hashing of card numbers and data minimisation; a dbt star schema with hard and soft quality rules, each "must be zero" check paired with a positive control. | [star schema design](docs/star_schema_design.md) |
+| Data scientist | Exploratory analysis with cluster-robust tests; a time split with gaps and past-only features protected by a leakage test; the final LightGBM model chosen with paired card-level comparisons; a suspected card-fingerprint shortcut found with SHAP and removed; calibration and a fairness audit; an A/B experiment design and a causal benchmark with a known answer. | [EDA findings](docs/eda_findings.md), [model results](docs/model_results.md), [experiment design](docs/experiment_design.md) |
+| ML engineer | A hashed model bundle; a FastAPI scoring service with exact training–serving parity; a non-root Docker image and pinned CI; a replay of the held-out quarter with delayed labels, drift monitoring, retraining in shadow and a pre-registered promotion rule; an operations runbook with drills. | [API design](docs/api_design.md), [Phase 8 results](docs/phase8_results.md), [runbook](docs/runbook.md) |
+| AI engineer | A RAG assistant over US anti-money-laundering regulations with citations rendered by code; a one-time pre-registered test, a human claim audit and a second rater; a tool-calling agent benchmarked against a deterministic baseline; an MCP server; a prompt-injection red team against the assistant behind per-user keys. | [RAG results](docs/rag_results.md), [Phase 9 results](docs/phase9_results.md) |
+| Data analyst | A Power BI report on the star schema; an analyst dashboard with an alert queue, what-if, fairness and monitoring pages; one-page decision memos for non-technical readers. | [Power BI report](docs/powerbi_report.md), [decision memo](docs/decision_memo_phase8.md) |
+| Technical project manager | A phase plan with written decisions and rejected alternatives; pre-registration before every gated step (test set, red team, promotion); approval gates for secrets, pushes and the one-time test; directing and reviewing AI coding tools. | [Project status](docs/PROJECT_STATUS.md) |
 
 ## How I worked with AI
-<!-- owner writes this section -->
-*This section is written by the project owner.*
+
+I built this project with AI coding assistants as part of my daily workflow, the way many teams now work. I want to be precise about who did what.
 
 ### What I decided
+Every data, modelling and evaluation decision: the data model and cleaning rules, the time split and leakage rules, the choice of the final model, which numbers to pre-register and when to open the test set, what to publish and what to keep private. I wrote the pass bars before each one-time test, labelled every sentence of the human claim audit myself, and never let an AI tool decide anything that changes a result.
 
 ### What Claude Code built
+Most of the infrastructure and much of the code: Docker and Airflow wiring, the API, CI, the replay engine, the dashboard and the site, plus the tests around them. Each piece started from a design that I reviewed and approved before any code was written. In the early phases I reviewed each change before it was committed; in the later rounds I approved the scope, the stop conditions and the pushes in advance, and reviewed every round's report afterwards.
 
 ### How I checked it
+- Every number in the documentation is reconciled against an independent calculation, and the README is tested against its sources.
+- Every "must be zero" check has a positive control, because a check that cannot find a known value proves nothing.
+- I kept a log of every time an AI tool was wrong and how it was caught. Examples: a design that ignored the correlation between transactions of the same card, a promotion rule made stricter than I asked, an off-by-one date bug that flipped two decisions, and a privacy scan that silently skipped every text column after a library upgrade. Each was caught by review, a guard or a planted test value, fixed, and documented.
+
+What I never delegate: opening the test set, anything involving secrets, publishing, the final model choice, and my own understanding of the work.
 
 ## Limitations
 
