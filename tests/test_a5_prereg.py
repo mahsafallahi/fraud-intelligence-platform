@@ -86,3 +86,31 @@ def test_attacked_frame_uses_card_columns_and_snapshot_derived_columns(tmp_path)
     assert (new["is_fraud"] == 1).all() and (new["gender"] == "F").all() and (new["birth_year"] == 1980).all()
     assert (new["channel"] == "pos").all() and (new["distance_km"] == 7.5).all() and new["is_bank_holiday"].all()
     assert "b" not in set(out["trans_num"])
+
+
+@pytest.mark.gold
+def test_results_document_equals_the_run_file():
+    """Compares the document with the run's saved summary; no replay and no test-quarter row is read."""
+    path = PROJECT_ROOT / "data" / "replay" / "a5_results.json"
+    if not path.is_file():
+        pytest.skip("gold: run scripts/a5_attack_replay.py")
+    d = json.loads(path.read_text(encoding="utf-8"))
+    assert d["prereg_sha256"] == A5.A5_PREREG_SHA256 and d["identity"]["pass"]
+    doc = (PROJECT_ROOT / "docs" / "phase9_a5_results.md").read_text(encoding="utf-8")
+    primary, sensitivity = doc.split("## Labels after 30 days")
+    for delay, text in (("14d", primary), ("30d", sensitivity.split("## Expectations")[0])):
+        for scenario in A5.SCENARIOS:
+            assert scenario == "control" or d["scenarios"][scenario]["speed_proof"]["pass"]
+            r = d["scenarios"][scenario][delay]
+            rows = [x for x in text.splitlines() if x.lower().startswith(f"| {scenario.lower()} ")]
+            assert len(rows) == 1, (scenario, delay)
+            cells = [c.strip() for c in rows[0].strip("|").split("|")]
+            assert cells[1:3] == [f"{r['fraud_rows']:,}", f"{r['champion_alerts']:,}"]
+            assert cells[3:7] == [r["first_day"][a] or "no" for a in A5.ALARMS], (scenario, delay)
+            if r["first_day"]["A5"]:
+                m = r["at_first_A5"]
+                assert cells[7:] == [str(r["days_to_first_A5"]), f"${r['dollars_lost_before_A5']:,.2f}",
+                                     f"{m['recall']:.3f} ({m['recall_low']:.3f} to {m['recall_high']:.3f})"]
+            else:
+                assert f"${r['dollars_lost_whole_quarter_no_A5']:,.2f}" in cells[8]
+                assert f"{r['min_recall_upper_bound']:.3f}" in cells[9]
