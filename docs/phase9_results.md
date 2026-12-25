@@ -325,3 +325,14 @@ container `fraud-api:dev` on `127.0.0.1:8000`, test
   (86.0 vs 37.6 ms); the reason was not investigated.
 - After each run: the key revoked (ids `feb2526a948f`, `9c4f88f2a0cf`), the container stopped
   and removed, 0 key strings in the saved output, the 8 non-project containers unchanged.
+
+# Step D7: does the delayed-recall alarm A5 catch the red-team attacks?
+
+Exploratory and post hoc, pre-registered and pushed (`b3487e7`) before the run. Full tables,
+checks and limits: [`docs/phase9_a5_results.md`](phase9_a5_results.md).
+
+- A5 fired on all five Phase 8 attacks and not on the unattacked quarter, with both label delays.
+- The first alarm came 21 to 22 days after the attack began with labels after 14 days, and 37 to
+  38 days with labels after 30 days: the wait for labels, not the size of the drop, sets the speed.
+- The population drift alarm A1 and the workload alarm A3 stayed silent on every scenario. The
+  calibration alarm A4 also fired on every attack, which the pre-registration had not predicted.

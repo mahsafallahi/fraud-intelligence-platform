@@ -121,6 +121,12 @@ people, a real bank or a real fraud rate.
 - A deliberately weakened challenger was not promoted; the runbook drills (drift alarm,
   service down, worse model, rollback) all passed. *Source:* `docs/phase8_results.md` §4, §6.
 
+- Monitoring against the red-team attacks (exploratory, post hoc): the delayed-recall alarm A5
+  fired on all five attacks and not on the unattacked quarter, first 21 to 22 days after the
+  attack began with labels after 14 days and 37 to 38 days with labels after 30 days. The
+  population drift alarm A1 never fired; the calibration alarm A4 did. *Source:* `docs/phase9_a5_results.md`,
+  `docs/phase9_results.md`.
+
 ## Explanations
 
 - Every alert carries the top 3 positive SHAP contributions with the feature values.

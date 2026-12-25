@@ -84,6 +84,16 @@ promotion rule rejects a challenger, or A5 fires after a promotion.
 - A rejected challenger is **not** promoted; keep its bundle (content-addressed in
   `data/replay/<run>/bundles/`) and the decision record for analysis.
 - A5 after a promotion: [roll back](#rollback) first, analyse second.
+- **A5 without a promotion, with A1 silent: suspect fraudsters who changed their behaviour.** A
+  rollback is unlikely to help, because an older model probably has the same blind spots (not
+  tested). Read the newest
+  labelled missed fraud (hour, amount, category, bursts of small payments on one card) and take
+  the pattern to the model owner; a new model still goes through the challenger path.
+  **Blind window:** in the measured replay of the five red-team attacks
+  (`docs/phase9_a5_results.md`), A5 was first raised 21 to 22 days after the attack began with
+  labels after 14 days, and 37 to 38 days with labels after 30 days. A silent A1 during that time
+  is not evidence that the model still catches fraud; faster labels shorten the window, a
+  tighter threshold hardly does. A4 fired on the same attacks and is the second signal to read.
 - Never relax a rule after seeing a result; a rule change is a new pre-registration.
 
 ## Rollback

@@ -238,8 +238,10 @@ Publishing the site with GitHub Pages is a manual step for the owner: [site](doc
   cleaner than real card data; results may not transfer. Source: [model results](docs/model_results.md).
 - **Known model weaknesses.** Daytime fraud is caught less (test recall 0.699 vs 0.922 at night);
   women's fraud is caught less (0.843 vs 0.928). Source: [model results](docs/model_results.md).
-- **Every red-team attack on the model was material,** and no drift alarm fired on any of them.
-  Source: [Phase 8 results](docs/phase8_results.md).
+- **Every red-team attack on the model was material,** and the population drift alarm fired on none
+  of them. The delayed-recall alarm fired on all five, but only after a blind window of at least
+  21 days with labels after 14 days, or 37 days with labels after 30 days (exploratory check).
+  Sources: [Phase 8 results](docs/phase8_results.md), [A5 results](docs/phase9_a5_results.md).
 - **The assistant's indirect-injection bar was missed** in the single pre-registered run: 3 of 8
   planted-instruction cases succeeded by citing a planted chunk. The overall bar (3 of 48) and the
   false-refusal bar (3 of 20) were met exactly at their limits, and one attack case was not
