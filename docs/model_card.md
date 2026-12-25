@@ -40,7 +40,7 @@ people, a real bank or a real fraud rate.
 | Train | 2019-01-01 to 2020-06-23 | 1,306,680 | 7,528 | 0.576% | `docs/model_results.md` §2 |
 | Gap (7 days) | between train and validation | 36,006 | 208 | 0.578% | `docs/model_results.md` §2 |
 | Validation | 2020-07-01 to 2020-09-23 (85 days) | 228,187 | 979 | 0.429% | `docs/model_results.md` §2 |
-| Test, opened once | 2020-10-01 to 2020-12-31 (92 days) | 281,521 | 936 | 0.333% | `docs/model_results.md` §2, §12 |
+| Test, opened once | 2020-10-01 to 2020-12-31 (92 days) | 281,521 | 936 | 0.332% | `docs/model_results.md` §2, §12 |
 
 - Simulated card transactions (the Sparkov generator), loaded through this project's Bronze,
   Silver and Gold layers. *Source:* `docs/model_results.md` §1. The dataset itself is described
@@ -76,7 +76,7 @@ people, a real bank or a real fraud rate.
   `tests/test_charts.py`.
 - The frozen-threshold figures were reproduced by the Phase 8 replay: recall 0.8547, dollar
   recall 0.9357. *Source:* `docs/phase8_results.md` §5.
-- Calibration on test: mean predicted 0.352% raw and 0.346% calibrated vs 0.333% observed;
+- Calibration on test: mean predicted 0.352% raw and 0.346% calibrated vs 0.332% observed;
   Brier 0.000722 raw vs 0.000718 calibrated. *Source:* `docs/model_results.md` §12.
 - The evaluation was pre-registered and pushed before any test row was loaded (commit
   `33212a1`); nothing was tuned afterwards. *Source:* `docs/model_results.md` §12.

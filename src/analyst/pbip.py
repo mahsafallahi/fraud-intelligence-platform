@@ -325,7 +325,7 @@ BACKGROUND = "background_light.png"
 OVERVIEW_KPIS = [
     ("Transactions (test)", "Transactions", "281,521", "docs/model_results.md", "281,521 transactions"),
     ("Fraud (test)", "Fraud", "936", "docs/model_results.md", "936 fraud"),
-    ("Fraud rate (test)", "Fraud rate", "0.33%", "docs/model_results.md", "fraud rate 0.333%"),
+    ("Fraud rate (test)", "Fraud rate", "0.33%", "docs/model_results.md", "fraud rate 0.332%"),
     ("Fraud dollars (test)", "Fraud dollars", "$489,894", "data/powerbi/all/reference_numbers.json", "489893.84"),
     ("Alerts per day F (test)", "Alerts per day", "10.5", "docs/model_results.md", "| **10.5** |"),
     ("Recall F (test)", "Recall", "85.5%", "docs/model_results.md", "| **0.855** |"),

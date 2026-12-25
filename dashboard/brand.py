@@ -30,7 +30,7 @@ NUMBER = re.compile(r"(?<![\w{\u2066])[-+\u2212$]?\d(?:[\d.,:/]*\d)?%?(?![\w}])"
 
 def isolate_numbers(template: str) -> str:
     """Wrap every literal number in a right-to-left sentence as a left-to-right isolate
-    (LRI ... PDI), so "0.333%" never renders as "%0.333" and "-0.03" keeps its sign in front.
+    (LRI ... PDI), so "0.332%" never renders as "%0.332" and "-0.03" keeps its sign in front.
     Placeholders ({name}) are left alone; their values are isolated when they are filled in."""
     return NUMBER.sub(lambda m: LRI + m.group(0) + PDI, template)
 

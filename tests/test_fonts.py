@@ -128,7 +128,7 @@ def fill(template: str) -> dict:
 
 
 def test_isolate_numbers_positive_control():
-    assert brand.isolate_numbers("نرخ 0.333% و -0.03") == f"نرخ {LRI}0.333%{PDI} و {LRI}-0.03{PDI}"
+    assert brand.isolate_numbers("نرخ 0.332% و -0.03") == f"نرخ {LRI}0.332%{PDI} و {LRI}-0.03{PDI}"
     assert brand.isolate_numbers("{v} هشدار") == "{v} هشدار"                 # placeholders untouched
     assert brand.isolate_numbers(f"{LRI}12{PDI}") == f"{LRI}12{PDI}"          # never wrapped twice
 

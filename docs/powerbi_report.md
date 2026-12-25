@@ -73,7 +73,7 @@ data colour; only fraud measures (fraud rate, fraud dollars, the fraud KPI cards
 map's top colour use it. Fonts: Persian titles name the owner's licensed Persian font (by name
 only, no file), falling back to Segoe UI; numbers and labels use Lato (installed on the owner's
 laptop), falling back to Segoe UI. The overview's fraud rate is shown with two decimals
-(0.33%): 936 / 281,521 = 0.3325%, which `docs/model_results.md` §12 prints as 0.333%.
+(0.33%): 936 / 281,521 = 0.332% (`docs/model_results.md` §12).
 
 ## Power BI Project (PBIP)
 

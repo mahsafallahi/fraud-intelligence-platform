@@ -185,3 +185,14 @@ def test_overview_sources_and_red_only_for_fraud(overview_text):
     for lang, text in overview_text.items():
         assert text.count('class="c-fraud"') == len(CH.REDTEAM_DROPS), lang      # the attacks
         assert text.count('class="c-num-fraud"') == 1 and "fi-chip-fraud" in text, lang     # missed fraud
+
+
+def test_fraud_rate_equals_its_counts_and_the_old_rounding_is_gone():
+    """Erratum 2026-12-25: 936 / 281,521 is 0.332%; the old figure stays only in the erratum note."""
+    rate = 100 * CH.PUBLISHED["fraud"][0] / CH.PUBLISHED["transactions"][0]
+    assert CH.KPIS["fraud_rate"][0] == f"{rate:.3f}%" == "0.332%"
+    old = "0.33" + "3%"
+    assert doc(CH.MODEL_RESULTS).count(old) == 1 and f"corrected from {old}, a rounding error" in doc(CH.MODEL_RESULTS)
+    for path in ("README.md", "docs/model_card.md", "docs/phase8_design.md", "docs/powerbi_report.md",
+                 "src/analyst/pbip.py", "src/showcase/charts.py"):
+        assert old not in doc(path), path

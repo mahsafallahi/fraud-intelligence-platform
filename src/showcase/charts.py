@@ -80,7 +80,7 @@ CASES = [
 KPIS = {
     "transactions": ("281,521", MODEL_RESULTS, "281,521 transactions"),
     "fraud": ("936", MODEL_RESULTS, "936 fraud"),
-    "fraud_rate": ("0.333%", MODEL_RESULTS, "fraud rate 0.333%"),
+    "fraud_rate": ("0.332%", MODEL_RESULTS, "fraud rate 0.332%"),
     "alerts_per_day": ("10.5", MODEL_RESULTS, "| **F, by probability (primary)** | **10.5** |"),
     "recall": ("85.5%", MODEL_RESULTS, "| **0.855** |"),
     "dollar_recall": ("93.6%", MODEL_RESULTS, "| **0.936** |"),
