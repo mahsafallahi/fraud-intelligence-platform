@@ -195,7 +195,7 @@ header[data-testid="stHeader"] {{ display: none; }}
 /* glass cards */
 .fi-card, .fi-glass {{ border: 1px solid var(--fi-glass-line); border-radius: 20px; padding: .9rem 1.1rem; margin-bottom: 1rem;
            background: var(--fi-glass); box-shadow: var(--fi-shadow); height: 100%;
-           -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }}
+           -webkit-backdrop-filter: var(--fi-glass-filter); backdrop-filter: var(--fi-glass-filter); }}
 .fi-card .fi-label {{ font-size: 1.05rem; font-weight: 600; line-height: 1.35; }}
 .fi-card .fi-value {{ font-size: 1.9rem; font-weight: 700; margin-top: .3rem; direction: ltr;
                       text-align: {align}; unicode-bidi: plaintext; }}
@@ -209,6 +209,10 @@ header[data-testid="stHeader"] {{ display: none; }}
 .fi-chip-primary {{ background: var(--fi-primary); color: var(--fi-on-primary); }}
 .fi-chip-fraud {{ background: var(--fi-fraud); color: var(--fi-on-fraud); }}
 .fi-question {{ font-size: 1.15rem; margin: .2rem 0 1rem 0; }}
+/* Streamlit's own message boxes: neutral glass instead of its blue or yellow */
+[data-testid="stAlertContainer"] {{ background: var(--fi-glass-strong) !important; color: var(--fi-text) !important;
+  border: 1px solid var(--fi-line); border-radius: 12px; }}
+[data-testid="stAlertContainer"] * {{ color: var(--fi-text) !important; }}
 /* tables: room above for the toolbar, so it never covers the cards */
 div[data-testid="stElementContainer"]:has([data-testid="stDataFrame"]) {{ margin-top: 2rem; }}
 [data-testid="stTable"] td, [data-testid="stTable"] th {{ white-space: normal !important; }}
@@ -228,8 +232,8 @@ div[data-testid="stElementContainer"]:has([data-testid="stDataFrame"]) {{ margin
 .fi-cap {{ font-size: {small}; color: var(--fi-muted); margin: .2rem 0 .8rem; }}
 .fi-note {{ margin-top: .6rem; padding: .6rem .8rem; border-radius: 12px; background: var(--fi-glass-strong);
             font-size: {small}; color: var(--fi-muted); }}
-.fi-glass svg.chart {{ display: block; width: 100%; max-width: 980px; height: auto; margin-inline: auto;
-                     font-family: Lato, Vazirmatn, sans-serif; }}
+.fi-glass svg.chart {{ display: block; width: 100%; max-width: 980px; height: auto; overflow: visible; margin-inline: auto;
+                     font-family: {font}; }}
 table.fi-cases {{ width: 100%; border-collapse: separate; border-spacing: 0 6px; }}
 table.fi-cases th {{ font-weight: 500; color: var(--fi-muted); text-align: {align}; padding: 4px 10px; font-size: {small}; border: 0; }}
 table.fi-cases td {{ padding: 10px; background: var(--fi-glass-strong); border: 0; }}

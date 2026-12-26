@@ -6,6 +6,7 @@ checks every one), so no number on the site can drift from the results documents
 
 MODEL_RESULTS = "docs/model_results.md"
 PHASE8_RESULTS = "docs/phase8_results.md"
+A5_RESULTS = "docs/phase9_a5_results.md"
 
 SOURCES = {
     # Phase 4: test quarter, thresholds from validation applied unchanged (model_results §12a)
@@ -34,6 +35,16 @@ SOURCES = {
     "promo_p_c2": (PHASE8_RESULTS, "0.8846 / 0.8846, **0.0000 (−0.027 to 0.025)**"),
     "promo_s_c1": (PHASE8_RESULTS, "| 0.0000 (−0.015 to 0.014) | −0.0094 (**−0.0318** to 0.0002)"),
     "promo_s_c2": (PHASE8_RESULTS, "| −0.0419 (−0.082 to −0.007) | −0.0469 (−0.092 to −0.006)"),
+    "promo_p_both": (PHASE8_RESULTS, "| 9.81 | +0.027 | **promoted** |"),
+    "promo_s_neither": (PHASE8_RESULTS, "**not promoted** (both recall bounds)"),
+    # Phase 9 D7: the delayed-recall alarm A5 under attack (exploratory; phase9_a5_results)
+    "a5_all": (A5_RESULTS, "| Every attack fires A5 | Held, 5 of 5, both delays |"),
+    "a5_control": (A5_RESULTS, "| Control fires no A5 | Held, both delays |"),
+    "a5_no_a1": (A5_RESULTS, "| A1 fires on no scenario | Held |"),
+    "a5_14_low": (A5_RESULTS, "| 2020-10-22 | 22 | $58,828.99 |"),
+    "a5_14_high": (A5_RESULTS, "| 2020-10-21 | 21 | $138,811.37 |"),
+    "a5_30_low": (A5_RESULTS, "| 2020-11-07 | 38 | $100,884.42 |"),
+    "a5_30_high": (A5_RESULTS, "| 2020-11-06 | 37 | $228,158.57 |"),
     "drills": (PHASE8_RESULTS, "## 6. Runbook drills (pre-test data, no Docker): all PASS"),
     "notes_audit": (PHASE8_RESULTS, "**These notes were not audited by a human.**"),
 }
@@ -52,5 +63,8 @@ REDTEAM = [("none", 0.8547), ("r1", 0.497), ("r2a", 0.153), ("r2b", 0.139), ("r3
 PROMOTIONS = [("p_c1", 0.0054, 0.000, 0.018, True), ("p_c2", 0.0000, -0.027, 0.025, True),
               ("s_c1", 0.0000, -0.015, 0.014, False), ("s_c2", -0.0419, -0.082, -0.007, False)]
 PROMOTION_LIMIT = -0.03
+# Phase 9 D7: days to the first A5 alarm and fraud dollars missed before it, lowest and highest of the five attacks
+A5 = {"fired": 5, "attacks": 5, 14: {"days": (21, 22), "missed": (58828.99, 138811.37)},
+      30: {"days": (37, 38), "missed": (100884.42, 228158.57)}}
 TEST_END = "2020-12-31"
 REPO = "https://github.com/mahsafallahi/fraud-intelligence-platform"

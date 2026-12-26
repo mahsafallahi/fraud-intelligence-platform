@@ -124,8 +124,8 @@ def test_every_page_builds_in_every_language(built, lang, page):
 
 def test_cards_have_chips_and_dates(built):
     text = (built / "fa" / "index.html").read_text(encoding="utf-8")
-    assert text.count('class="card"') == 10
-    assert text.count('class="chip chip-') == 10 and text.count('class="asof"') == 10
+    assert text.count('class="card"') == 13
+    assert text.count('class="chip chip-') == 13 and text.count('class="asof"') == 13
     assert text.count('class="tech"') >= 10
 
 

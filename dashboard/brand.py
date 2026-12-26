@@ -123,13 +123,17 @@ def contrast_table() -> list[dict]:
 
 
 # ---------------------------------------------------------------- CSS shared by the dashboard and the site
-BLOB_PLACES = ("46vw 46vw at 2% 0%", "40vw 40vw at 100% 40%", "38vw 38vw at 45% 104%")
+BLOB_PLACES = ("54vw 54vw at 4% 2%", "48vw 48vw at 96% 46%", "44vw 44vw at 40% 106%")
+
+
+GLASS_FILTER = f"blur({THEME['glass_blur_px']}px) saturate({THEME['glass_saturate']:g})"
 
 
 def page_background(mode: str) -> str:
-    """The soft blobs as CSS radial gradients (a pre-blurred look; no filter needed)."""
+    """The soft blobs as CSS radial gradients (a pre-blurred look; no filter needed).
+    Each keeps its peak opacity to 40% of its radius, so its edge shows through the glass cards."""
     t = THEME[mode]
-    return ", ".join(f"radial-gradient({place}, {rgba(b['colour'], b['opacity'])} 0%, {rgba(b['colour'], 0)} 70%)"
+    return ", ".join(f"radial-gradient({place}, {rgba(b['colour'], b['opacity'])} 40%, {rgba(b['colour'], 0)} 72%)"
                      for place, b in zip(BLOB_PLACES, t["blobs"]))
 
 
@@ -139,7 +143,7 @@ def css_vars(mode: str) -> dict[str, str]:
     out = {k.replace("_", "-"): v for k, v in p.items()}
     out.update({"glass": rgba(t["card"], t["glass_alpha"]), "glass-strong": rgba(t["card"], t["glass_strong_alpha"]),
                 "glass-line": rgba(t["glass_line"], t["glass_line_alpha"]), "grid": rgba(t["text"], t["grid_alpha"]),
-                "shadow": t["shadow"], "blobs": page_background(mode)})
+                "shadow": t["shadow"], "glass-filter": GLASS_FILTER, "blobs": page_background(mode)})
     return out
 
 

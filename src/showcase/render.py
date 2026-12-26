@@ -33,6 +33,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 I18N = Path(__file__).resolve().parent / "i18n"
 FONTS = PROJECT_ROOT / "dashboard" / "static" / "fonts"
 NOTES = PROJECT_ROOT / "dashboard" / "notes" / "pregenerated.json"
+NUMERIC = re.compile(r"[$]?[\d.,]+%?(?: / \d+)?")      # a card value that is only a number
 LRI, PDI = chr(0x2066), chr(0x2069)
 LOCAL_ONLY_MARKER = "<!-- local-only fonts: not copied to the site -->"
 ARABIC_LETTER = re.compile(f"[{chr(0x0600)}-{chr(0x06FF)}]")
@@ -99,7 +100,7 @@ nav.pages a[aria-current="page"] {{ background: var(--primary); color: var(--on-
 h1 {{ font-size: 2rem; margin: 1.2rem 0 .3rem; }}
 .brandline {{ height: 3px; width: 4rem; border-radius: 2px; margin: 0 0 1rem; background: var(--model); }}
 .glass, .card, .figure, .note {{ background: var(--glass); border: 1px solid var(--glass-line); border-radius: 20px;
-  box-shadow: var(--shadow); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }}
+  box-shadow: var(--shadow); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }}
 h2 {{ font-size: 1.35rem; margin: 2rem 0 .6rem; }}
 .subtitle {{ color: var(--muted); margin-top: 0; }}
 .tech {{ font-size: .8rem; color: var(--muted); margin: .2rem 0 .8rem; direction: ltr; unicode-bidi: isolate; }}
@@ -108,13 +109,16 @@ html[dir="rtl"] .tech {{ text-align: right; }}
 .card {{ padding: .9rem 1.1rem; }}
 .card .label {{ font-weight: 700; line-height: 1.35; }}
 .card .value {{ font-size: 1.9rem; font-weight: 700; direction: ltr; unicode-bidi: plaintext; }}
+html[dir="rtl"] .card .value {{ text-align: right; }}
+.card .value.words {{ font-size: 1.35rem; line-height: 1.5; margin: .2rem 0; }}
+.card .detail {{ font-size: .9rem; line-height: 1.45; margin: .15rem 0; }}
 .card .asof {{ font-size: .8rem; color: var(--muted); }}
 .chip {{ display: inline-block; border-radius: 999px; padding: .05rem .6rem; font-size: .8rem; font-weight: 700;
          color: var(--on-status); margin: .2rem 0; }}
 .chip-ok {{ background: var(--ok); }} .chip-warning {{ background: var(--warning); }} .chip-alarm {{ background: var(--alarm); }}
 .chip-fraud {{ background: var(--fraud); color: var(--on-fraud); }}
 .figure {{ padding: .9rem 1.1rem; margin: 1rem 0; }}
-.chart {{ display: block; max-width: 100%; height: auto; font-family: Lato, Vazirmatn, sans-serif; }}
+.chart {{ display: block; max-width: 100%; height: auto; overflow: visible; font-family: Lato, Vazirmatn, sans-serif; }}
 {chart_css()}
 .note {{ padding: .4rem 1rem 1rem; margin: 1rem 0;
          direction: ltr; text-align: left; font-family: Lato, Vazirmatn, sans-serif; }}
@@ -183,10 +187,12 @@ def layout(p: Page, page: str, body: str) -> str:
 """
 
 
-def card(p: Page, key: str, value: str, status: str, chip: str, as_of: str = C.TEST_END) -> str:
+def card(p: Page, key: str, value: str, status: str, chip: str, as_of: str = C.TEST_END, detail: str = "") -> str:
+    """One card; `detail` (already escaped) is an optional line of plain text under the chip."""
     return (f'<div class="card"><div class="label">{p.t(f"card.{key}.label")}</div>'
-            f'<div class="value">{html.escape(value)}</div>'
+            f'<div class="value{"" if NUMERIC.fullmatch(value) else " words"}">{html.escape(value)}</div>'
             f'<span class="chip chip-{status}">{chip}</span>'
+            + (f'<div class="detail">{detail}</div>' if detail else "") +
             f'<div class="asof">{p.t("common.as_of", date=as_of)}</div>'
             f'{p.tech_line(f"card.{key}")}</div>')
 
@@ -207,17 +213,28 @@ def page_index(p: Page) -> str:
         card(p, "precision", pct(p4["precision"]), "ok", p.t("chip.above_rule", v=pct(p4["rule_precision"]))),
     ])
     ttd = C.TTD
+    primary, sensitivity = ([ok for name, *_, ok in C.PROMOTIONS if name.startswith(k)] for k in ("p_", "s_"))
+    promoted = (sum(primary), len(primary), sum(sensitivity), len(sensitivity))      # labels after 14, then 30 days
     cards8 = "".join([
         card(p, "detected", f"{ttd['detected']} / {ttd['episodes']}", "ok", p.t("chip.all_detected")),
         card(p, "lost", f"${ttd['lost']:,.2f}", "ok", p.t("chip.small_share", v=ttd["lost_share"])),
         card(p, "p90", f"{ttd['p90_test']:.2f}", "warning", p.t("chip.slower", v=f"{ttd['p90_val']:.2f}")),
         card(p, "alarms", "0", "ok", p.t("chip.no_alarm")),
         card(p, "redteam", "5 / 5", "fraud", p.t("chip.all_material")),
-        card(p, "promotion", "2 / 0", "warning", p.t("chip.depends")),
+        card(p, "promotion", p.raw("card.promotion.value", a=promoted[0], b=promoted[1], c=promoted[2], d=promoted[3]),
+             "warning", p.t("chip.depends")),
+    ])
+    a5 = C.A5
+    cards9 = "".join([
+        card(p, "a5_fired", f"{a5['fired']} / {a5['attacks']}", "ok", p.t("chip.a5_control")),
+        *(card(p, f"a5_{d}", p.raw("card.a5.days", a=a5[d]["days"][0], b=a5[d]["days"][1]), "warning", p.t("chip.a5_late"),
+               detail=p.t("card.a5.missed", a=f"${a5[d]['missed'][0]:,.0f}", b=f"${a5[d]['missed'][1]:,.0f}"))
+          for d in (14, 30)),
     ])
     return (f"<h2>{p.t('di.title')}</h2><p>{p.t('di.intro')}</p><ul class=\"plain\">{items}</ul><p>{p.t('di.outro')}</p>"
             f"<h2>{p.t('index.p4.title')}</h2><div class=\"cards\">{cards4}</div>"
-            f"<h2>{p.t('index.p8.title')}</h2><div class=\"cards\">{cards8}</div>")
+            f"<h2>{p.t('index.p8.title')}</h2><div class=\"cards\">{cards8}</div>"
+            f"<h2>{p.t('index.a5.title')}</h2><p>{p.t('index.a5.text')}</p><div class=\"cards\">{cards9}</div>")
 
 
 def figure(p: Page, key: str, chart: str) -> str:

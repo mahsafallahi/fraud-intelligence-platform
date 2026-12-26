@@ -111,7 +111,7 @@ def test_palette_is_velvet_rouge_from_theme_json():
     assert (light["model"], light["rule"], light["highlight"], light["fraud"]) == ("#252525", "#737373", "#4A4A4A", "#B21E35")
     assert (dark["model"], dark["rule"], dark["highlight"], dark["fraud"]) == ("#F2F2EE", "#777777", "#A3A3A3", "#E0475E")
     assert light["success"] == "#047152" and dark["success"] == "#6EE7B7"      # light: nearest darker shade of #047857
-    assert (light["glass_alpha"], dark["glass_alpha"]) == (0.62, 0.40)
+    assert (light["glass_alpha"], dark["glass_alpha"]) == (0.55, 0.45)
     assert [b["colour"] for b in light["blobs"]] == ["#D6D6D0", "#B21E35", "#FFFFFF"]
     assert [b["colour"] for b in dark["blobs"]] == ["#2A2A2A", "#B21E35", "#3A3A3A"]
     for mode in ("light", "dark"):

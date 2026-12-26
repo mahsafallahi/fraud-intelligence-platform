@@ -464,7 +464,7 @@ def background_png(mode: str = "light") -> bytes:
     from dashboard.brand import THEME, hex_rgb
     t = THEME[mode]
     img = Image.new("RGB", (PAGE_W, PAGE_H), hex_rgb(t["page"]))
-    places = [(0.02, 0.0, 0.46), (1.0, 0.40, 0.40), (0.45, 1.04, 0.38)]          # as dashboard/brand.BLOB_PLACES
+    places = [(0.04, 0.02, 0.54), (0.96, 0.46, 0.48), (0.40, 1.06, 0.44)]          # as dashboard/brand.BLOB_PLACES
     for (cx, cy, r), blob in zip(places, t["blobs"]):
         layer = Image.new("RGB", (PAGE_W, PAGE_H), hex_rgb(blob["colour"]))
         mask = Image.new("L", (PAGE_W, PAGE_H), 0)

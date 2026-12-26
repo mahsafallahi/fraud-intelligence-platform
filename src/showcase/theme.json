@@ -6,15 +6,18 @@
     "model / rule are the two comparison series (model F vs the hand-made rule); highlight is the secondary series.",
     "ok, warning and alarm are monitoring statuses: success green, then two neutrals (warning = highlight, alarm = text). They are never red.",
     "glass_line and grid are decorative (card edge highlight, chart grid). line is the structural border for inputs, tables and chart frames and is tested at 3:1.",
-    "blobs are the soft page-background shapes; their opacity is the peak (centre) opacity and the contrast tests check text and marks on top of each blob at that peak."
+    "blobs are the soft page-background shapes; their opacity is the peak (centre) opacity and the contrast tests check text and marks on top of each blob at that peak.",
+    "glass_blur_px and glass_saturate are the backdrop filter of every glass card (site and dashboard)."
   ],
+  "glass_blur_px": 22,
+  "glass_saturate": 1.5,
   "light": {
     "page": "#F2F2EE",
     "card": "#FAFAF7",
-    "glass_alpha": 0.62,
-    "glass_strong_alpha": 0.84,
+    "glass_alpha": 0.55,
+    "glass_strong_alpha": 0.80,
     "glass_line": "#FFFFFF",
-    "glass_line_alpha": 0.88,
+    "glass_line_alpha": 0.95,
     "grid_alpha": 0.10,
     "shadow": "0 10px 30px rgba(5,5,5,.10)",
     "line": "#80807B",
@@ -29,18 +32,18 @@
     "success": "#047152",
     "on_status": "#FFFFFF",
     "blobs": [
-      {"colour": "#D6D6D0", "opacity": 0.35},
+      {"colour": "#D6D6D0", "opacity": 0.60},
       {"colour": "#B21E35", "opacity": 0.10},
-      {"colour": "#FFFFFF", "opacity": 0.70}
+      {"colour": "#FFFFFF", "opacity": 0.95}
     ]
   },
   "dark": {
     "page": "#050505",
     "card": "#141414",
-    "glass_alpha": 0.40,
-    "glass_strong_alpha": 0.66,
+    "glass_alpha": 0.45,
+    "glass_strong_alpha": 0.70,
     "glass_line": "#A3A3A3",
-    "glass_line_alpha": 0.22,
+    "glass_line_alpha": 0.28,
     "grid_alpha": 0.12,
     "shadow": "0 10px 30px rgba(0,0,0,.45)",
     "line": "#6A6A6A",
@@ -55,9 +58,9 @@
     "success": "#6EE7B7",
     "on_status": "#050505",
     "blobs": [
-      {"colour": "#2A2A2A", "opacity": 0.35},
-      {"colour": "#B21E35", "opacity": 0.12},
-      {"colour": "#3A3A3A", "opacity": 0.30}
+      {"colour": "#2A2A2A", "opacity": 0.45},
+      {"colour": "#B21E35", "opacity": 0.15},
+      {"colour": "#3A3A3A", "opacity": 0.32}
     ]
   }
 }
