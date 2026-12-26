@@ -84,3 +84,27 @@ Alerts on the owner's genuine payments in the 72 hours after an attack are repor
 
 Two checks must pass before any number is reported: F under R1-R4 reproduces the published
 recall exactly, and H scored through the API's code path equals H scored offline.
+
+## 7. Choice on validation
+
+Recall on the 979 validation frauds, each version at its own 1,000-alert threshold:
+
+| Version | Normal | R1 | R2a | R2b | R3 | R4 | Precision, normal |
+|---|---|---|---|---|---|---|---|
+| F (reference) | 0.848 | 0.471 | 0.133 | 0.116 | 0.353 | 0.002 | 0.830 |
+| velocity only | 0.939 | 0.702 | 0.137 | 0.111 | 0.715 | 0.000 | 0.919 |
+| copies only, weight 0.2 | 0.850 | 0.655 | 0.876 | 0.969 | 0.796 | 0.874 | 0.832 |
+| copies only, weight 1.0 | 0.841 | 0.708 | 0.906 | 0.974 | 0.814 | 0.898 | 0.823 |
+| **both, weight 0.2 = H** | 0.932 | 0.816 | 0.908 | 0.969 | 0.893 | 0.902 | 0.912 |
+| both, weight 1.0 | 0.916 | 0.834 | 0.932 | 0.967 | 0.898 | 0.910 | 0.897 |
+
+- Velocity alone helps on normal traffic but not against small pieces: without examples the
+  model never learned that several small payments can be fraud.
+- The copies alone repair splitting. Both changes together are better than either alone on
+  day hours and low-risk categories, and as good on splitting.
+- Weight 0.2 was chosen over 1.0: 1.0 gains about one point on average under attack and loses
+  almost two points on normal traffic, which is what happens every day.
+
+H is version "both" with weight 0.2 (`models/H`). An original row has weight 1, and the weight
+is shared by the five copies, so a row of one copy has weight 0.04. H uses 2,000 trees, the cap set in Phase 4. Its
+threshold is the same rule as F's. The final rules are in `src/replay/hardening_preregistration.json`.

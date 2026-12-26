@@ -152,7 +152,8 @@ def _git(*args) -> str:
     return r.stdout.strip()
 
 
-def export_bundle(t: Trained, out_root: Path, model_name: str) -> Path:
+def export_bundle(t: Trained, out_root: Path, model_name: str, window: str = "the challenger's window W",
+                  trained_by: str = "the Phase 8 replay") -> Path:
     """Write the challenger bundle in the Phase 6 format; load_bundle must accept it."""
     tmp = Path(out_root) / "_incoming"
     tmp.mkdir(parents=True, exist_ok=True)
@@ -161,7 +162,7 @@ def export_bundle(t: Trained, out_root: Path, model_name: str) -> Path:
     _write_json(tmp / "features.json", {"columns": t.booster.feature_name(),
                                          "categories": {"category": CATEGORIES, "channel": CHANNELS}})
     _write_json(tmp / "threshold.json", {"applies_to": "raw_probability", "rule": ">=", "value": t.threshold,
-                                         "source": f"the {t.k}th highest raw probability on the challenger's window W",
+                                         "source": f"the {t.k}th highest raw probability on {window}",
                                          "window_alerts": t.w_alerts})
     files = {n: sha256_file(tmp / n) for n in ("model.txt", "calibrator.json", "features.json", "threshold.json")}
     bid = bundle_id(files)
@@ -171,7 +172,7 @@ def export_bundle(t: Trained, out_root: Path, model_name: str) -> Path:
         "export": {"git_commit": _git("rev-parse", "--short", "HEAD"), "git_dirty": bool(_git("status", "--porcelain"))},
         "training": t.info,
         # the API's /model-info returns manifest["mlflow"]; a replay challenger is not logged
-        "mlflow": {"note": "not logged to MLflow; trained by the Phase 8 replay (see training)"},
+        "mlflow": {"note": f"not logged to MLflow; trained by {trained_by} (see training)"},
         "versions": {"lightgbm": lgb.__version__, "python": platform.python_version()},
     })
     final = Path(out_root) / bid

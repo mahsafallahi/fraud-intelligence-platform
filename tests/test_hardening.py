@@ -2,9 +2,21 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
+from src.api.bundle import load_bundle
 from src.models import hardening
+from src.models.calibration import fit_platt
+from src.models.features import HARDENED_COLUMNS, build_features
+from src.models.train import make_lgbm
 from src.redteam import attacks, fresh
+from src.redteam.run import score_rows
+from src.replay import prereg
+from src.replay.retrain import Trained, export_bundle
+from tests.conftest import load_script
+from tests.test_replay_engine import frame as _frame  # noqa: F401  (fixture reuse)
+
+frame = _frame
 
 
 def raw(n=60):
@@ -38,3 +50,50 @@ def test_aftermath_marks_only_genuine_rows_soon_after_fraud():
                       "trans_ts": pd.to_datetime(["2020-01-01", "2020-01-02", "2020-01-04", "2020-01-09", "2020-01-02"]),
                       "is_fraud": [0, 1, 0, 0, 0]})
     assert hardening.aftermath(f).tolist() == [False, False, True, False, False]
+
+
+def test_attacked_features_and_h_bundle_match_the_serving_path(tmp_path, frame, replay_synthetic):
+    """Synthetic end to end: attack a card, rebuild features, export an H-shaped bundle, score both ways."""
+    snapshot = replay_synthetic[0]
+    targets = (frame["is_fraud"] == 1).to_numpy()
+    raw_rows = frame.loc[targets, attacks.RAW_FIELDS]
+    rows = fresh.transform("N2", raw_rows.assign(amt=raw_rows["amt"] + 300))
+    # originals keep their amounts in the snapshot: only the new rows carry the higher amounts
+    d = hardening.attacked_features(frame, targets, rows, snapshot, tmp_path / "w")
+    assert d["attacked"].sum() == len(rows) and not (d["attacked"] & d["aftermath"]).any()
+    feats = build_features(frame)
+    model = make_lgbm(False, n_estimators=20, num_leaves=7, min_child_samples=5).fit(
+        feats[HARDENED_COLUMNS], frame["is_fraud"])
+    p = model.booster_.predict(feats[HARDENED_COLUMNS])
+    y = frame["is_fraud"].to_numpy()
+    trained = Trained(model.booster_, fit_platt(y, p), float(np.sort(p)[-10]), 10, 10, p, feats, {})
+    bundle = load_bundle(export_bundle(trained, tmp_path / "b", "H_test"))
+    assert bundle.columns == HARDENED_COLUMNS
+    served = score_rows(bundle, tmp_path / "w" / "serving.duckdb", rows).set_index("trans_num")["probability_raw"]
+    hit = d[d["attacked"]]
+    offline = pd.Series(bundle.booster.predict(hit[HARDENED_COLUMNS]), index=hit["trans_num"])
+    pd.testing.assert_series_equal(served.sort_index(), offline.sort_index(), check_exact=True, check_names=False)
+
+
+def test_compare_counts_a_payment_once_and_needs_a_sure_gain():
+    ev = load_script("hardening_eval")
+    hits = pd.DataFrame({"origin": [o for i in range(40) for o in (f"p{i}", f"p{i}")], "amt": 10.0,
+                         "card_key": [f"c{i}" for i in range(40) for _ in range(2)], "f": False,
+                         "h": [b for i in range(40) for b in (False, i % 10 != 0)]})
+    r = ev.compare(hits, n_boot=200, seed=42, repaired_min=0.70)
+    assert r["payments"] == 40 and r["attacked_rows"] == 80
+    assert r["recall"]["H"] == 0.9 and r["recall"]["F"] == 0 and r["repaired"]
+    assert r["dollar_recall"]["H"] == 0.45                       # only the caught piece's dollars
+    assert not ev.compare(hits.assign(f=hits["h"]), n_boot=200, seed=42, repaired_min=0.70)["improved"]
+    assert not ev.compare(hits, n_boot=200, seed=42, repaired_min=0.95)["repaired"]
+
+
+def test_the_test_run_refuses_without_a_pushed_preregistration(monkeypatch):
+    ev = load_script("hardening_eval")
+
+    def refuse(*a, **k):
+        raise prereg.PreregError("not pushed")
+    monkeypatch.setattr(ev.prereg, "require_pushed", refuse)
+    monkeypatch.setattr(ev, "model_frame", lambda **k: (_ for _ in ()).throw(AssertionError("data was read")))
+    with pytest.raises(prereg.PreregError):
+        ev.main()
