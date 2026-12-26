@@ -9,6 +9,7 @@ from src.models.features import (
     COARSE_PROFILE_FEATURES,
     FEATURE_COLUMNS,
     OUTPUT_COLUMNS,
+    VELOCITY_FEATURES,
     build_features,
 )
 
@@ -157,7 +158,7 @@ def test_urban_boundary_and_exact_city_pop_is_kept():
 def test_feature_columns_stay_the_variant_a_to_e_columns():
     assert len(FEATURE_COLUMNS) == 19
     assert not set(COARSE_PROFILE_FEATURES) & set(FEATURE_COLUMNS)
-    assert OUTPUT_COLUMNS == FEATURE_COLUMNS + COARSE_PROFILE_FEATURES
+    assert OUTPUT_COLUMNS == FEATURE_COLUMNS + COARSE_PROFILE_FEATURES + VELOCITY_FEATURES
 
 
 def test_flags_and_missing_income_stay_missing():
@@ -234,3 +235,21 @@ def test_unknown_category_fails_loudly():
     ])
     with pytest.raises(ValueError, match="unknown or missing category"):
         build_features(frame)
+
+def test_velocity_sums_use_the_cards_own_earlier_spending_plus_this_payment():
+    ts = ["2020-01-01 10:00:00", "2020-01-01 10:30:00", "2020-01-01 10:30:00", "2020-01-02 09:59:59", "2020-01-04 12:00:00"]
+    frame = make_frame([{"card_key": "A", "trans_ts": t, "amt": a}
+                        for t, a in zip(ts, [10.10, 20.20, 5.05, 1.00, 2.00])])
+    out = build_features(frame)
+    assert out["card_amt_1h"].tolist() == [10.10, 30.30, 15.15, 1.00, 2.00]      # same second: not earlier
+    assert out["card_amt_24h"].tolist() == [10.10, 30.30, 15.15, 36.35, 2.00]
+    assert out["card_amt_72h"].tolist() == [10.10, 30.30, 15.15, 36.35, 3.00]
+    assert out["card_amt_24h_vs_median"].isna().all()                             # fewer than 5 earlier payments
+    past = build_features(frame.iloc[:3])
+    pd.testing.assert_frame_equal(out.iloc[:3], past)                             # later rows change nothing
+
+
+def test_model_f_columns_are_unchanged_and_h_only_adds():
+    from src.models.features import FINAL_COLUMNS, HARDENED_COLUMNS
+    assert len(FINAL_COLUMNS) == 16 and HARDENED_COLUMNS == FINAL_COLUMNS + VELOCITY_FEATURES
+    assert not {"merch_lat", "merch_long", "gender"} & set(HARDENED_COLUMNS)

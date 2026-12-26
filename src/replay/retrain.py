@@ -158,7 +158,7 @@ def export_bundle(t: Trained, out_root: Path, model_name: str) -> Path:
     tmp.mkdir(parents=True, exist_ok=True)
     (tmp / "model.txt").write_bytes(t.booster.model_to_string().encode("utf-8"))
     _write_json(tmp / "calibrator.json", t.calibrator.to_dict())
-    _write_json(tmp / "features.json", {"columns": FINAL_COLUMNS,
+    _write_json(tmp / "features.json", {"columns": t.booster.feature_name(),
                                          "categories": {"category": CATEGORIES, "channel": CHANNELS}})
     _write_json(tmp / "threshold.json", {"applies_to": "raw_probability", "rule": ">=", "value": t.threshold,
                                          "source": f"the {t.k}th highest raw probability on the challenger's window W",

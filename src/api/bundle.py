@@ -5,7 +5,8 @@ Design (decided 2026-11-19, docs/api_design.md):
   calibrator JSON, the column and category lists, the alert threshold and a
   manifest with a SHA-256 per file. No MLflow, no pickle, no skops at serving.
 - Every file is hashed at load time and compared with the manifest; the model
-  must have exactly FINAL_COLUMNS and the category lists of features.py. Any
+  must have exactly FINAL_COLUMNS (model F) or HARDENED_COLUMNS (candidate H), in that
+  order, and the category lists of features.py. Any
   mismatch raises BundleError and the API does not start (fail fast, never a
   degraded service with a wrong model).
 - The alert threshold applies to F's RAW probability (validation top 1,000 in
@@ -20,7 +21,7 @@ from pathlib import Path
 import lightgbm as lgb
 
 from src.models.calibration import Calibrator
-from src.models.features import CATEGORIES, CHANNELS, FINAL_COLUMNS
+from src.models.features import CATEGORIES, CHANNELS, FINAL_COLUMNS, HARDENED_COLUMNS
 
 BUNDLE_FORMAT = 1
 BUNDLE_FILES = ("model.txt", "calibrator.json", "features.json", "threshold.json")
@@ -91,14 +92,16 @@ def load_bundle(folder) -> Bundle:
     manifest = verify_files(folder)
 
     features = _read_json(folder / "features.json")
-    if features.get("columns") != FINAL_COLUMNS:
-        raise BundleError("features.json columns differ from FINAL_COLUMNS")
+    columns = features.get("columns")
+    if columns not in (FINAL_COLUMNS, HARDENED_COLUMNS):
+        raise BundleError("features.json columns differ from FINAL_COLUMNS and HARDENED_COLUMNS")
     if features.get("categories") != {"category": CATEGORIES, "channel": CHANNELS}:
         raise BundleError("features.json category lists differ from features.py")
 
     booster = lgb.Booster(model_file=str(folder / "model.txt"))
-    if booster.feature_name() != FINAL_COLUMNS:
-        raise BundleError(f"model columns {booster.feature_name()} differ from FINAL_COLUMNS")
+    if booster.feature_name() != columns:
+        raise BundleError(f"model columns {booster.feature_name()} differ from FINAL_COLUMNS / HARDENED_COLUMNS"
+                          f" as listed in features.json")
     if booster.pandas_categorical != [CATEGORIES, CHANNELS]:
         raise BundleError("model category mapping differs from CATEGORIES / CHANNELS")
 
@@ -111,5 +114,5 @@ def load_bundle(folder) -> Bundle:
     if not 0 < value < 1:
         raise BundleError(f"threshold must be in (0, 1), got {value}")
 
-    return Bundle(booster=booster, calibrator=calibrator, columns=list(FINAL_COLUMNS),
+    return Bundle(booster=booster, calibrator=calibrator, columns=list(columns),
                   threshold=value, manifest=manifest)

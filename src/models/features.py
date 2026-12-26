@@ -51,7 +51,13 @@ FEATURE_COLUMNS = [
     "is_nationwide_public_holiday", "is_bank_holiday",
 ]
 COARSE_PROFILE_FEATURES = ["age_band", "urban"]
-OUTPUT_COLUMNS = FEATURE_COLUMNS + COARSE_PROFILE_FEATURES
+# Spending velocity (hardened model H, docs/hardening_design.md): the card's own strictly
+# earlier spending in the window plus this payment. Splitting one payment into pieces lowers
+# every single amount but not these sums. Merchant coordinates are deliberately not used:
+# in this simulated data they never repeat by chance, so a repeat would be an artefact.
+VELOCITY_WINDOWS = {"card_amt_1h": "1h", "card_amt_24h": "24h", "card_amt_72h": "72h"}
+VELOCITY_FEATURES = [*VELOCITY_WINDOWS, "card_amt_24h_vs_median"]
+OUTPUT_COLUMNS = FEATURE_COLUMNS + COARSE_PROFILE_FEATURES + VELOCITY_FEATURES
 
 # The 16 columns of the final model F, in the order it was trained with (same
 # as cols_f in notebooks/04_modelling.ipynb). Single source of truth; it lives
@@ -63,6 +69,9 @@ FINAL_COLUMNS = [
     "distance_km", "is_public_holiday_in_state", "is_nationwide_public_holiday",
     "is_bank_holiday", "age_band", "urban",
 ]
+
+# The hardened model H: F's 16 columns, then the velocity columns. F is unchanged.
+HARDENED_COLUMNS = FINAL_COLUMNS + VELOCITY_FEATURES
 
 REQUIRED_COLUMNS = [
     "card_key", "trans_ts", "amt", "category", "channel", "birth_year",
@@ -108,6 +117,20 @@ def _count_earlier_within(ts_ns, group_positions, window) -> np.ndarray:
         t = ts_ns[pos]
         counts[pos] = np.arange(len(t)) - np.searchsorted(t, t - width, side="right")
     return counts
+
+
+def _amount_earlier_within(cents, ts_ns, group_positions, window) -> np.ndarray:
+    """Per row: sum (cents) of the same card's earlier rows in (t - window, t).
+
+    Integer cents, so the result is exact and the same for one card or the whole table.
+    """
+    width = pd.Timedelta(window).value
+    sums = np.zeros(len(ts_ns), dtype="int64")
+    for pos in group_positions.values():
+        t = ts_ns[pos]
+        total = np.concatenate([[0], np.cumsum(cents[pos])])
+        sums[pos] = total[np.arange(len(t))] - total[np.searchsorted(t, t - width, side="right")]
+    return sums
 
 
 def _first_of_tie_block(values, is_first) -> np.ndarray:
@@ -161,11 +184,17 @@ def build_features(frame: pd.DataFrame) -> pd.DataFrame:
     past_median = by_card["amt"].transform(
         lambda a: a.shift().expanding(min_periods=MIN_PRIOR_FOR_MEDIAN).median()
     )
-    out["amt_vs_card_median"] = s["amt"].to_numpy() / _first_of_tie_block(past_median, is_first)
+    median_before = _first_of_tie_block(past_median, is_first)
+    out["amt_vs_card_median"] = s["amt"].to_numpy() / median_before
     ts_ns = s["trans_ts"].to_numpy(dtype="datetime64[ns]").astype("int64")
     for name, window in [("card_txn_1h", "1h"), ("card_txn_24h", "24h")]:
         counts = _count_earlier_within(ts_ns, by_card.indices, window)
         out[name] = _first_of_tie_block(counts, is_first)
+    cents = np.rint(s["amt"].to_numpy(dtype="float64") * 100).astype("int64")
+    for name, window in VELOCITY_WINDOWS.items():
+        earlier = _first_of_tie_block(_amount_earlier_within(cents, ts_ns, by_card.indices, window), is_first)
+        out[name] = (earlier + cents) / 100
+    out["card_amt_24h_vs_median"] = out["card_amt_24h"].to_numpy() / median_before
     out["card_prev_txn_count"] = _first_of_tie_block(by_card.cumcount(), is_first)
 
     # Customer, location, holidays

@@ -22,6 +22,21 @@ from src.redteam.snapshot import build_attacked_snapshot
 from src.replay.scoring import score_one
 
 
+def score_rows(bundle, snapshot, attacked: pd.DataFrame) -> pd.DataFrame:
+    """Score every attacked row through the serving path against `snapshot`."""
+    store = SnapshotStore(snapshot)
+    rows = []
+    try:
+        for r in attacked.sort_values(["trans_ts", "trans_num"], kind="stable").itertuples(index=False):
+            res, _ = score_one(bundle, store, card_key=r.card_key, trans_ts=pd.Timestamp(r.trans_ts).to_pydatetime(),
+                               amt=r.amt, category=r.category, merch_lat=r.merch_lat, merch_long=r.merch_long)
+            rows.append({"trans_num": r.trans_num, "origin": r.origin, "card_key": r.card_key,
+                         "trans_ts": pd.Timestamp(r.trans_ts), "amt": r.amt, "category": r.category} | res)
+    finally:
+        store.close()
+    return pd.DataFrame(rows)
+
+
 def score_attacked(attack, raw: pd.DataFrame, targets, source_snapshot, workdir, bundle,
                    low_risk=None, seed: int = attacks.SEED) -> pd.DataFrame:
     raw = attacks.check_raw(raw)
@@ -34,17 +49,7 @@ def score_attacked(attack, raw: pd.DataFrame, targets, source_snapshot, workdir,
         attacked = allrows[allrows["origin"].isin(original["trans_num"])].copy()
     dest = Path(workdir) / (attack or "identity") / "serving.duckdb"
     build_attacked_snapshot(source_snapshot, dest, original, attacked)
-    store = SnapshotStore(dest)
-    rows = []
-    try:
-        for r in attacked.sort_values(["trans_ts", "trans_num"], kind="stable").itertuples(index=False):
-            res, _ = score_one(bundle, store, card_key=r.card_key, trans_ts=pd.Timestamp(r.trans_ts).to_pydatetime(),
-                               amt=r.amt, category=r.category, merch_lat=r.merch_lat, merch_long=r.merch_long)
-            rows.append({"trans_num": r.trans_num, "origin": r.origin, "card_key": r.card_key,
-                         "trans_ts": pd.Timestamp(r.trans_ts), "amt": r.amt, "category": r.category} | res)
-    finally:
-        store.close()
-    return pd.DataFrame(rows)
+    return score_rows(bundle, dest, attacked)
 
 
 def per_origin(scored: pd.DataFrame) -> pd.DataFrame:

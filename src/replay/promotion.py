@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 from src.models.evaluate import card_bootstrap
-from src.models.features import FINAL_COLUMNS, build_features
+from src.models.features import build_features
 from src.replay.retrain import GateError
 from src.replay.scoring import score_batch, score_one
 
@@ -53,7 +53,7 @@ def parity_gate(bundle, frame: pd.DataFrame, rows_mask: np.ndarray, snapshot, n:
         req = {k: txn[k] for k in REQUEST_FIELDS}
         req["trans_ts"] = pd.Timestamp(req["trans_ts"]).to_pydatetime()
         res, X = score_one(bundle, snapshot, **req)
-        x_off = feats.loc[[i], FINAL_COLUMNS]
+        x_off = feats.loc[[i], bundle.columns]
         try:
             pd.testing.assert_frame_equal(X.reset_index(drop=True), x_off.reset_index(drop=True), check_exact=True)
         except AssertionError:
