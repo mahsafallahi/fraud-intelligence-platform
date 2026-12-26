@@ -462,6 +462,9 @@ def assert_every_card_has_chip_and_date(at):
     raw = "".join(str(m.value) for m in at.markdown)
     cards = raw.count("class='fi-card'")
     assert raw.count("class='fi-chip fi-chip-") == cards
+    # The icons must reach the browser as CSS escapes, not as characters Python made of them.
+    css = ui.css()
+    assert 'content: "\\2713"' in css and 'content: "\\25B2"' in css
     assert raw.count("class='fi-asof'") == cards
     assert len(re.findall(r"class='fi-asof'>[^<]*" + ui.LRI + r"\d{4}-\d{2}-\d{2}" + ui.PDI, raw)) == cards   # LTR-isolated date
 

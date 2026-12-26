@@ -204,7 +204,7 @@ header[data-testid="stHeader"] {{ display: none; }}
 .fi-chip {{ display: inline-block; border-radius: 999px; padding: .1rem .6rem; font-size: {small}; font-weight: 600;
             margin-top: .35rem; color: var(--fi-on-status); white-space: nowrap; }}
 .fi-chip::before {{ margin-inline-end: .35em; font-family: Lato, "Segoe UI Symbol", sans-serif; }}
-.fi-chip-ok::before {{ content: "\2713"; }} .fi-chip-warning::before {{ content: "!"; }} .fi-chip-alarm::before {{ content: "\25B2"; }}
+.fi-chip-ok::before {{ content: "\\2713"; }} .fi-chip-warning::before {{ content: "!"; }} .fi-chip-alarm::before {{ content: "\\25B2"; }}
 .fi-chip-ok {{ background: var(--fi-ok); }}
 .fi-chip-warning {{ background: var(--fi-warning); }}
 .fi-chip-alarm {{ background: var(--fi-alarm); }}
