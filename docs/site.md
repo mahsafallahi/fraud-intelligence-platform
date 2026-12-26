@@ -24,7 +24,17 @@ Then open http://127.0.0.1:8000/ (Persian), http://127.0.0.1:8000/?lang=en or
 http://127.0.0.1:8000/?lang=ar. `tests/test_site.py` fails when `site/` is older than a fresh
 build, so rebuild and commit `site/` after changing a results document or the generator.
 
-## Enabling GitHub Pages (owner's step; not done by this project)
+## Round E (2026-12-26)
+
+The promotion card, which read "2 / 0", now says "2 of 2 vs 0 of 2". A new card row shows how soon
+monitoring noticed the red-team attacks (`docs/phase9_a5_results.md`). The glass look is stronger:
+opacities, blur and saturation all come from `src/showcase/theme.json`, and the blob opacities are
+the highest that keep text at 4.5:1 and borders at 3:1.
+
+## Enabling GitHub Pages (owner's step; done on 2026-12-25)
+
+The site is live at https://mahsafallahi.github.io/fraud-intelligence-platform/. A change in `site/`
+appears there only after the workflow is run again (step 3).
 
 GitHub Pages can publish a branch only from the repository root or from `docs/`, so `site/`
 is published with a small workflow:

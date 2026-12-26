@@ -23,6 +23,17 @@ to the document it comes from, and `tests/test_readme.py` checks that it appears
 Model card: [docs/model_card.md](docs/model_card.md) · Datasheet: [docs/datasheet.md](docs/datasheet.md) ·
 Status: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)
 
+**See it live:** [the static showcase site](https://mahsafallahi.github.io/fraud-intelligence-platform/)
+(Persian, English and Arabic; no live scoring, no data).
+
+## See it
+
+The dashboard's Overview page, in Persian (light) and English (dark). It runs only on the owner's
+laptop; the site above is its public, static counterpart.
+
+![Dashboard Overview in Persian, light theme: test-quarter figures, model F against the hand-made rule, confusion matrix](docs/img/dashboard_overview_fa_light.png)
+![Dashboard Overview in English, dark theme: test-quarter figures, model F against the hand-made rule, confusion matrix](docs/img/dashboard_overview_en_dark.png)
+
 ## What the analyst sees
 
 ![Confusion matrix of model F at the frozen threshold on the test quarter, derived from published counts](docs/img/confusion_matrix.png)
@@ -216,7 +227,8 @@ docker compose --profile assistant up -d --build assistant   # POST http://local
 .venv/Scripts/python.exe -m streamlit run dashboard/app.py   # the analyst dashboard
 .venv/Scripts/python.exe scripts/build_site.py               # rebuild the static site in site/
 ```
-Publishing the site with GitHub Pages is a manual step for the owner: [site](docs/site.md).
+The site is published with GitHub Pages; publishing a new version is a manual step for the owner:
+[site](docs/site.md).
 
 ## What I did in each role
 
