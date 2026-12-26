@@ -91,28 +91,22 @@
                         "linearGradient2": {
                           "min": {
                             "color": {
-                              "expr": {
-                                "Literal": {
-                                  "Value": "'#FAFAF7'"
-                                }
+                              "Literal": {
+                                "Value": "'#FAFAF7'"
                               }
                             }
                           },
                           "max": {
                             "color": {
-                              "expr": {
-                                "Literal": {
-                                  "Value": "'#B21E35'"
-                                }
+                              "Literal": {
+                                "Value": "'#DB7685'"
                               }
                             }
                           },
                           "nullColoringStrategy": {
                             "strategy": {
-                              "expr": {
-                                "Literal": {
-                                  "Value": "'asZero'"
-                                }
+                              "Literal": {
+                                "Value": "'asZero'"
                               }
                             }
                           }
@@ -131,7 +125,8 @@
                   "matchingOption": 1
                 }
               }
-            ]
+            ],
+            "metadata": "fact_transactions.Fraud rate"
           }
         }
       ]

@@ -2,17 +2,17 @@
   "name": "Velvet Rouge",
   "dataColors": [
     "#252525",
-    "#737373",
-    "#4A4A4A",
-    "#047152",
-    "#4A4A4A",
-    "#80807B"
+    "#5E5E5A",
+    "#3F3F3F",
+    "#565652",
+    "#3F3F3F",
+    "#5E5E5A"
   ],
-  "background": "#F2F2EE",
+  "background": "#ECECE6",
   "foreground": "#050505",
   "tableAccent": "#252525",
-  "good": "#047152",
-  "neutral": "#4A4A4A",
+  "good": "#565652",
+  "neutral": "#3F3F3F",
   "bad": "#050505",
   "textClasses": {
     "title": {
@@ -29,7 +29,7 @@
     },
     "label": {
       "fontFace": "'Lato', 'Segoe UI'",
-      "color": "#4A4A4A"
+      "color": "#3F3F3F"
     }
   },
   "visualStyles": {
@@ -60,12 +60,15 @@
         "dropShadow": [
           {
             "show": true,
+            "preset": "Custom",
+            "shadowSpread": 0,
+            "angle": 90,
             "color": {
               "solid": {
                 "color": "#000000"
               }
             },
-            "transparency": 88,
+            "transparency": 90,
             "shadowBlur": 18,
             "shadowDistance": 6,
             "position": "Outer"
@@ -90,7 +93,7 @@
             "fontSize": 10,
             "fontColor": {
               "solid": {
-                "color": "#4A4A4A"
+                "color": "#3F3F3F"
               }
             }
           }
@@ -105,13 +108,69 @@
         ]
       }
     },
+    "tableEx": {
+      "*": {
+        "columnHeaders": [
+          {
+            "fontSize": 11,
+            "fontFamily": "'Lato', 'Segoe UI'"
+          }
+        ],
+        "rowHeaders": [
+          {
+            "fontSize": 11,
+            "fontFamily": "'Lato', 'Segoe UI'"
+          }
+        ],
+        "values": [
+          {
+            "fontSize": 11,
+            "fontFamily": "'Lato', 'Segoe UI'"
+          }
+        ],
+        "total": [
+          {
+            "fontSize": 11,
+            "fontFamily": "'Lato', 'Segoe UI'"
+          }
+        ]
+      }
+    },
+    "pivotTable": {
+      "*": {
+        "columnHeaders": [
+          {
+            "fontSize": 11,
+            "fontFamily": "'Lato', 'Segoe UI'"
+          }
+        ],
+        "rowHeaders": [
+          {
+            "fontSize": 11,
+            "fontFamily": "'Lato', 'Segoe UI'"
+          }
+        ],
+        "values": [
+          {
+            "fontSize": 11,
+            "fontFamily": "'Lato', 'Segoe UI'"
+          }
+        ],
+        "total": [
+          {
+            "fontSize": 11,
+            "fontFamily": "'Lato', 'Segoe UI'"
+          }
+        ]
+      }
+    },
     "page": {
       "*": {
         "background": [
           {
             "color": {
               "solid": {
-                "color": "#F2F2EE"
+                "color": "#ECECE6"
               }
             },
             "transparency": 0

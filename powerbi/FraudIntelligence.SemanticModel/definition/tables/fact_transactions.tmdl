@@ -21,15 +21,15 @@ table fact_transactions
 		formatString: #,0
 		lineageTag: 49498b8b-b21f-53bb-9761-c7aaca345859
 
-	measure 'Fraud scored' = CALCULATE ( [Fraud], fact_transactions[period] IN { "validation", "test" } )
+	measure 'Fraud scored' = CALCULATE ( [Fraud], KEEPFILTERS ( fact_transactions[period] IN { "validation", "test" } ) )
 		formatString: #,0
 		lineageTag: 4fb7772a-1b30-5f20-9a76-c647537074e2
 
-	measure 'Fraud dollars scored' = CALCULATE ( [Fraud dollars], fact_transactions[period] IN { "validation", "test" } )
+	measure 'Fraud dollars scored' = CALCULATE ( [Fraud dollars], KEEPFILTERS ( fact_transactions[period] IN { "validation", "test" } ) )
 		formatString: $#,0
 		lineageTag: cbd55697-2087-5e98-9a91-e13e0b08063f
 
-	measure 'Days scored' = CALCULATE ( [Days], fact_transactions[period] IN { "validation", "test" } )
+	measure 'Days scored' = CALCULATE ( [Days], KEEPFILTERS ( fact_transactions[period] IN { "validation", "test" } ) )
 		formatString: #,0
 		lineageTag: 67a4fd2b-86a9-5cc0-9783-fea5bde202a2
 

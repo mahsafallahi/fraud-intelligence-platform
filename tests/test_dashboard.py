@@ -74,7 +74,7 @@ def test_text_contrast_at_least_4_5_on_every_background(mode):
     """Text tokens on the page, on each blob at its peak, on the card and on glass over each of those."""
     from dashboard import brand
     p, bgs = ui.PALETTE[mode], brand.backgrounds(mode)
-    assert len(bgs) == 13
+    assert len(bgs) == {"light": 14, "dark": 62}[mode]      # every page colour, blob, glass opacity and inner tile
     for fg in brand.TEXT_TOKENS:
         for name, bg in bgs.items():
             assert contrast(p[fg], bg) >= 4.5, (mode, fg, name, round(contrast(p[fg], bg), 2))
@@ -97,8 +97,9 @@ def test_contrast_function_and_compositing_positive_controls():
     assert brand.contrast("#000000", "#FFFFFF") == contrast("#000000", "#FFFFFF")
     assert brand.over("#FFFFFF", 0.5, "#000000") == "#808080"
     assert brand.over("#B21E35", 1.0, "#F2F2EE") == "#B21E35" and brand.over("#B21E35", 0.0, "#F2F2EE") == "#F2F2EE"
-    assert contrast("#047857", brand.backgrounds("light")["blob2"]) < 4.5     # why light success was darkened
-    assert contrast("#737373", brand.backgrounds("light")["blob2"]) < 4.5   # rule grey is a mark, never body text
+    red_glow = brand.backgrounds("light")["blob2/page1"]
+    assert contrast("#737373", red_glow) < 3.0            # the earlier rule grey: why it was darkened
+    assert contrast("#4A4A4A", red_glow) < 4.5            # the earlier muted text: why it was darkened
 
 
 def test_palette_is_velvet_rouge_from_theme_json():
@@ -106,14 +107,15 @@ def test_palette_is_velvet_rouge_from_theme_json():
     theme = json.loads((PROJECT_ROOT / "src" / "showcase" / "theme.json").read_text(encoding="utf-8"))
     assert brand.THEME == theme and theme["name"] == "Velvet Rouge"
     light, dark = theme["light"], theme["dark"]
-    assert (light["page"], light["card"], light["text"], light["muted"]) == ("#F2F2EE", "#FAFAF7", "#050505", "#4A4A4A")
-    assert (dark["page"], dark["card"], dark["text"], dark["muted"]) == ("#050505", "#141414", "#F2F2EE", "#A3A3A3")
-    assert (light["model"], light["rule"], light["highlight"], light["fraud"]) == ("#252525", "#737373", "#4A4A4A", "#B21E35")
-    assert (dark["model"], dark["rule"], dark["highlight"], dark["fraud"]) == ("#F2F2EE", "#777777", "#A3A3A3", "#E0475E")
-    assert light["success"] == "#047152" and dark["success"] == "#6EE7B7"      # light: nearest darker shade of #047857
-    assert (light["glass_alpha"], dark["glass_alpha"]) == (0.55, 0.45)
-    assert [b["colour"] for b in light["blobs"]] == ["#D6D6D0", "#B21E35", "#FFFFFF"]
-    assert [b["colour"] for b in dark["blobs"]] == ["#2A2A2A", "#B21E35", "#3A3A3A"]
+    keys = ("page", "card", "text", "muted", "model", "rule", "highlight", "fraud", "success")
+    assert tuple(light[k] for k in keys) == (
+        "#ECECE6", "#FAFAF7", "#050505", "#3F3F3F", "#252525", "#5E5E5A", "#3F3F3F", "#B21E35", "#565652")
+    assert tuple(dark[k] for k in keys) == (
+        "#22050C", "#3A0C18", "#FFF6F1", "#E6C9C6", "#F6E7DF", "#C29AA0", "#E6C9C6", "#FF6E80", "#CDA9AD")
+    assert (light["page_gradient"], dark["page_gradient"]) == (["#ECECE6"], ["#3A0914", "#22050C", "#150307"])
+    assert (light["glass_alphas"], dark["glass_alphas"]) == ([0.62, 0.62], [0.15, 0.07])
+    assert [b["colour"] for b in light["blobs"]] == ["#BDBDB5", "#B21E35", "#FFFFFF"]
+    assert [b["colour"] for b in dark["blobs"]] == ["#8E1631", "#A81B3A", "#5E0E22"]
     for mode in ("light", "dark"):
         p = ui.PALETTE[mode]
         assert (p["primary"], p["ok"], p["warning"], p["alarm"]) == (
@@ -121,23 +123,29 @@ def test_palette_is_velvet_rouge_from_theme_json():
 
 
 def test_red_only_for_fraud():
-    """The fraud colour is no status, series or primary colour; the only blob that uses it is faint."""
+    """The fraud colour is no status, series or primary colour. Behind the page, only one light-mode glow uses
+    it, faint; the dark page glows in darker burgundies, and the fraud colour stands out from all of them."""
     from dashboard import brand
     for mode in ("light", "dark"):
         p = ui.PALETTE[mode]
         others = {k: v for k, v in p.items() if k not in ("fraud",)}
         assert p["fraud"] not in others.values(), mode
-        assert all(b["opacity"] <= 0.15 for b in brand.THEME[mode]["blobs"] if b["colour"] == "#B21E35")
+        blobs = [b["opacity"] for b in brand.THEME[mode]["blobs"] if b["colour"] == p["fraud"]]
+        assert blobs == ([0.34] if mode == "light" else []), mode
+        assert all(contrast(p["fraud"], bg) >= 3.0 for bg in brand.backgrounds(mode).values()), mode
 
 
-def test_no_old_palette_or_gradient_left():
+def test_no_old_palette_and_only_the_theme_gradients():
+    from dashboard import brand
     css = ui.css()
-    assert "linear-gradient" not in css
+    for part in [brand.glass(m) for m in brand.MODES] + [brand.page_background(m) for m in brand.MODES]:
+        css = css.replace(part, "FROM-THEME")
+    assert "linear-gradient" not in css and "FROM-THEME" in css
     old = ("#4361FF", "#FF5B7A", "#7B3FE4", "#E7E9F6", "#0B0F2B", "Infroad")
     for path in list((PROJECT_ROOT / "dashboard").rglob("*.py")) + [PROJECT_ROOT / ".streamlit" / "config.toml"]:
         text = path.read_text(encoding="utf-8")
         assert not any(o in text for o in old), path
-    assert "backdrop-filter" in css and "radial-gradient" in css
+    assert "backdrop-filter" in css and "radial-gradient" in ui.css()
 
 
 def config():

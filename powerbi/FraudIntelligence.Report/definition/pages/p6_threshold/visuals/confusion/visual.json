@@ -52,16 +52,21 @@
           "projections": [
             {
               "field": {
-                "Column": {
+                "Aggregation": {
                   "Expression": {
-                    "SourceRef": {
-                      "Entity": "confusion_published"
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "confusion_published"
+                        }
+                      },
+                      "Property": "transactions"
                     }
                   },
-                  "Property": "transactions"
+                  "Function": 0
                 }
               },
-              "queryRef": "confusion_published.transactions",
+              "queryRef": "Sum(confusion_published.transactions)",
               "nativeQueryRef": "transactions"
             }
           ]

@@ -26,7 +26,8 @@
                 }
               },
               "queryRef": "state_risk.state",
-              "nativeQueryRef": "state"
+              "nativeQueryRef": "state",
+              "displayName": "State"
             },
             {
               "field": {
@@ -40,7 +41,8 @@
                 }
               },
               "queryRef": "state_risk.fraud_rate",
-              "nativeQueryRef": "fraud_rate"
+              "nativeQueryRef": "fraud_rate",
+              "displayName": "Fraud rate"
             },
             {
               "field": {
@@ -54,7 +56,8 @@
                 }
               },
               "queryRef": "state_risk.interval_text",
-              "nativeQueryRef": "interval_text"
+              "nativeQueryRef": "interval_text",
+              "displayName": "95% interval"
             },
             {
               "field": {
@@ -68,7 +71,8 @@
                 }
               },
               "queryRef": "state_risk.n_cards",
-              "nativeQueryRef": "n_cards"
+              "nativeQueryRef": "n_cards",
+              "displayName": "Cards"
             },
             {
               "field": {
@@ -82,7 +86,8 @@
                 }
               },
               "queryRef": "state_risk.n_fraud_cards",
-              "nativeQueryRef": "n_fraud_cards"
+              "nativeQueryRef": "n_fraud_cards",
+              "displayName": "Fraud cards"
             },
             {
               "field": {
@@ -96,11 +101,27 @@
                 }
               },
               "queryRef": "state_risk.judgement",
-              "nativeQueryRef": "judgement"
+              "nativeQueryRef": "judgement",
+              "displayName": "Judgement"
             }
           ]
         }
       }
+    },
+    "objects": {
+      "total": [
+        {
+          "properties": {
+            "totals": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "visualContainerObjects": {
       "title": [

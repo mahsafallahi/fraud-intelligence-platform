@@ -1,8 +1,8 @@
 """The Power BI report as a Power BI Project (PBIP, text files), written by code (Phase 8, item 3).
 
-Power BI Desktop is NOT installed on the build machine: this project was generated and
-checked as text (tests/test_pbip.py) but never opened in Desktop. docs/powerbi_report.md says
-how the owner opens and checks it, and what to fix if Desktop rejects part of it.
+Power BI Desktop is not installed on the build machine: the files are generated and checked as
+text (tests/test_pbip.py). The project was opened and read in Desktop on the owner's laptop on
+2026-12-26; docs/powerbi_report.md lists what that found and how to open it again.
 
 - Semantic model (TMDL, `powerbi/FraudIntelligence.SemanticModel/definition/`): import mode
   on the git-ignored Parquet export of scripts/export_powerbi.py --scope all, through one
@@ -84,9 +84,11 @@ MEASURES = {   # table: [(name, DAX, format)]
         ("Fraud rate", "DIVIDE ( [Fraud], [Transactions] )", "0.000%"),
         ("Fraud dollars", "CALCULATE ( SUM ( fact_transactions[amt] ), fact_transactions[is_fraud] = 1 )", "$#,0"),
         ("Days", "DISTINCTCOUNT ( fact_transactions[_batch_date] )", "#,0"),
-        ("Fraud scored", f"CALCULATE ( [Fraud], fact_transactions[period] IN {SCORED} )", "#,0"),
-        ("Fraud dollars scored", f"CALCULATE ( [Fraud dollars], fact_transactions[period] IN {SCORED} )", "$#,0"),
-        ("Days scored", f"CALCULATE ( [Days], fact_transactions[period] IN {SCORED} )", "#,0"),
+        # KEEPFILTERS: without it the IN filter replaces the period of the row or slicer, and recall on
+        # the test quarter would be divided by the fraud of both scored periods
+        ("Fraud scored", f"CALCULATE ( [Fraud], KEEPFILTERS ( fact_transactions[period] IN {SCORED} ) )", "#,0"),
+        ("Fraud dollars scored", f"CALCULATE ( [Fraud dollars], KEEPFILTERS ( fact_transactions[period] IN {SCORED} ) )", "$#,0"),
+        ("Days scored", f"CALCULATE ( [Days], KEEPFILTERS ( fact_transactions[period] IN {SCORED} ) )", "#,0"),
         ("Alerts F", "CALCULATE ( COUNTROWS ( fact_scores ), fact_scores[alert] = TRUE () )", "#,0"),
         ("Alerts rule", "CALCULATE ( COUNTROWS ( fact_scores ), fact_scores[rule_flag] = TRUE () )", "#,0"),
         ("Caught F", "CALCULATE ( [Fraud], fact_scores[alert] = TRUE () )", "#,0"),
@@ -185,6 +187,8 @@ def table_tmdl(table: str) -> str:
             out.append("\t\tsortByColumn: amt_band_order")
         if dtype == "dateTime":
             out.append("\t\tformatString: yyyy-mm-dd")
+        if col in ("fraud_rate", "fraud_rate_shown"):
+            out.append("\t\tformatString: 0.000%")
         out.append("")
     out += [f"\tpartition {table} = m", "\t\tmode: import", "\t\tsource =", indent(m_query(table), 4), ""]
     return "\n".join(out)
@@ -253,7 +257,8 @@ def static_tmdl(table: str, cols: dict, rows: list[tuple]) -> str:
         if col_name == "transactions":
             out.append("\t\tformatString: #,0")
         out.append("")
-    typ = ", ".join(f"{c_} = {M_TYPES[t].replace('Int64.Type', 'Int64.Type')}" for c_, t in cols.items())
+    # inside "type table [...]" the keyword is not repeated: "actual = type text" is a syntax error
+    typ = ", ".join(f"{c_} = {M_TYPES[t].removeprefix('type ')}" for c_, t in cols.items())
     body = ", ".join("{" + ", ".join(m_literal(v) for v in r) + "}" for r in rows)
     m = f"let\nSource = #table(type table [{typ}], {{{body}}})\nin\nSource"
     out += [f"\tpartition {table} = m", "\t\tmode: import", "\t\tsource =", indent(m, 4), ""]
@@ -279,9 +284,20 @@ def col(table: str, column: str) -> dict:
             "queryRef": f"{table}.{column}", "nativeQueryRef": column}
 
 
+def total(table: str, column: str) -> dict:
+    """The sum of a numeric column: chart axes and matrix values need an aggregation, not a bare column."""
+    return {"field": {"Aggregation": {"Expression": col(table, column)["field"], "Function": 0}},
+            "queryRef": f"Sum({table}.{column})", "nativeQueryRef": column}
+
+
 def measure(name: str, table: str = "fact_transactions") -> dict:
     return {"field": {"Measure": {"Expression": {"SourceRef": {"Entity": table}}, "Property": name}},
             "queryRef": f"{table}.{name}", "nativeQueryRef": name}
+
+
+def named(projection: dict, shown: str) -> dict:
+    """The same field with a readable name on the page (a legend or a column header)."""
+    return projection | {"displayName": shown}
 
 
 def lit(v) -> dict:
@@ -297,9 +313,11 @@ def solid(colour: str) -> dict:
 
 
 def visual(name: str, vtype: str, pos: tuple, roles: dict | None = None, title: str | None = None,
-           text: str | None = None, subtitle: str = "", fraud: bool = False, objects: dict | None = None) -> dict:
+           text: str | None = None, subtitle: str = "", fraud: bool = False, objects: dict | None = None,
+           header: bool = True) -> dict:
     """A visual container with a title and a one-line subtitle. fraud=True colours its data points in
-    the fraud colour (used only for fraud measures)."""
+    the fraud colour (used only for fraud measures). header=False hides the title and subtitle (the
+    one-line note has no room for them)."""
     from dashboard.brand import PALETTE
     x, y, w, h = pos
     v = {"visualType": vtype}
@@ -309,17 +327,38 @@ def visual(name: str, vtype: str, pos: tuple, roles: dict | None = None, title: 
     if text is not None:
         obj["general"] = [{"properties": {"paragraphs": [{"textRuns": [{"value": text}]}]}}]
     if fraud:
-        obj["dataPoint"] = [{"properties": {"fill": solid(PALETTE["light"]["fraud"])}}]
+        point = {"properties": {"fill": solid(PALETTE["light"]["fraud"])}}
+        if vtype == "lineChart":      # a line takes its colour per series, named by its measure
+            point["selector"] = {"metadata": roles["Y"][0]["queryRef"]}
+        if vtype == "card":
+            obj["labels"] = [{"properties": CARD_LABEL | {"color": solid(PALETTE["light"]["fraud"])}}]
+        else:
+            obj["dataPoint"] = [point]
+    if vtype == "card":
+        obj.setdefault("labels", [{"properties": CARD_LABEL}])
+        obj["categoryLabels"] = [{"properties": {"show": lit("false")}}]      # the title already names it
     if obj:
         v["objects"] = obj
     v["visualContainerObjects"] = {
-        "title": [{"properties": {"show": lit("true"), "text": text_lit(title or name)}}],
-        "subTitle": [{"properties": {"show": lit("true"), "text": text_lit(subtitle or "")}}]}
+        "title": [{"properties": {"show": lit("true" if header else "false"), "text": text_lit(title or name)}}],
+        "subTitle": [{"properties": {"show": lit("true" if header else "false"), "text": text_lit(subtitle or "")}}]}
     return {"$schema": f"{SCHEMA}/item/report/definition/visualContainer/1.0.0/schema.json", "name": name,
             "position": {"x": x, "y": y, "z": 0, "width": w, "height": h}, "visual": v}
 
 
+CARD_LABEL = {"fontSize": lit("26D"), "fontFamily": text_lit("'Lato', 'Segoe UI', sans-serif"), "bold": lit("true")}
 PERIOD = col("fact_transactions", "period")
+NO_TOTALS = {"total": [{"properties": {"totals": lit("false")}}]}      # a row over two periods would mislead
+PERIOD_COLOURS = {"train": "#A9A9A3", "gap": "#D0D0CA", "validation": "#73736E", "test": "#252525"}     # neutrals
+
+
+def period_points() -> list[dict]:
+    """One neutral per period, darkest for the test quarter."""
+    return [{"properties": {"fill": solid(c)}, "selector": {"data": [{"scopeId": {"Comparison": {
+        "ComparisonKind": 0, "Left": PERIOD["field"], "Right": {"Literal": {"Value": f"'{name}'"}}}}}]}}
+        for name, c in PERIOD_COLOURS.items()]
+
+
 BACKGROUND = "background_light.png"
 # What each Overview KPI card must show on the test quarter, and where that number comes from.
 OVERVIEW_KPIS = [
@@ -335,7 +374,7 @@ OVERVIEW_KPIS = [
 
 def note(text_: str = "") -> dict:
     return visual("note", "textbox", grid(0, 12, NOTE_Y, NOTE_H), text=(text_ or TEST_NOTE + ". Data is simulated."),
-                  title="Note", subtitle="Where the numbers come from")
+                  title="Note", subtitle="Where the numbers come from", header=False)
 
 
 def pages() -> list[tuple[str, str, list[dict]]]:
@@ -351,10 +390,12 @@ def pages() -> list[tuple[str, str, list[dict]]]:
     p0.append(visual("f_vs_rule", "tableEx", grid(0, 12, 296, 336), {"Values": [PERIOD, measure("Recall F"),
         measure("Recall rule"), measure("Dollar recall F"), measure("Dollar recall rule"), measure("Precision F"),
         measure("Precision rule"), measure("Alerts per day F"), measure("Alerts per day rule")]},
-        "Model F vs the night-and-amount rule", subtitle="Each at its own threshold frozen on validation"))
+        "Model F vs the night-and-amount rule", subtitle="Each at its own threshold frozen on validation",
+        objects=NO_TOTALS))
     p0.append(note())
-    p1 = [visual("transactions", "lineChart", grid(0, 6, 24, 304), {"Category": [month], "Series": [PERIOD],
-              "Y": [measure("Transactions")]}, "Transactions by month", subtitle="Coloured by period"),
+    p1 = [visual("transactions", "columnChart", grid(0, 6, 24, 304), {"Category": [month], "Series": [PERIOD],
+              "Y": [measure("Transactions")]}, "Transactions by month", subtitle="Coloured by period",
+              objects={"dataPoint": period_points()}),
           visual("fraud_rate", "lineChart", grid(6, 6, 24, 304), {"Category": [month], "Y": [measure("Fraud rate")]},
                  "Fraud rate by month", subtitle="All periods; the test quarter is the last three months", fraud=True),
           visual("fraud_dollars", "clusteredColumnChart", grid(0, 12, 344, 288), {"Category": [month],
@@ -371,9 +412,9 @@ def pages() -> list[tuple[str, str, list[dict]]]:
           note()]
     heat = {"values": [{"properties": {"backColor": {"solid": {"color": {"expr": {"FillRule": {
         "Input": measure("Fraud rate")["field"], "FillRule": {"linearGradient2": {
-            "min": {"color": lit("'#FAFAF7'")}, "max": {"color": lit("'#B21E35'")},
-            "nullColoringStrategy": {"strategy": lit("'asZero'")}}}}}}}}},
-        "selector": {"data": [{"dataViewWildcard": {"matchingOption": 1}}]}}]}
+            "min": {"color": lit("'#FAFAF7'")["expr"]}, "max": {"color": lit("'#DB7685'")["expr"]},     # dark text stays readable
+            "nullColoringStrategy": {"strategy": lit("'asZero'")["expr"]}}}}}}}}},
+        "selector": {"data": [{"dataViewWildcard": {"matchingOption": 1}}], "metadata": measure("Fraud rate")["queryRef"]}}]}
     p3 = [slicer("period", grid(0, 3, 24, 200)),
           visual("hour_amount", "pivotTable", grid(3, 9, 24, 608), {"Rows": [col("fact_transactions", "hour")],
               "Columns": [col("fact_transactions", "amt_band")], "Values": [measure("Fraud rate")]},
@@ -383,34 +424,43 @@ def pages() -> list[tuple[str, str, list[dict]]]:
     p4 = [slicer("period", grid(9, 3, 24, 256))]
     cards = [("Alerts per day F", 0), ("Recall F", 1), ("Dollar recall F", 2)]
     for i, (m, c_) in enumerate(cards):
-        p4.append(visual(f"f_{i}", "card", grid(3 * c_, 3, 24, 120), {"Values": [measure(m)]}, m.replace(" F", ", model F"),
+        p4.append(visual(f"f_{i}", "card", grid(3 * c_, 3, 24, 120), {"Values": [measure(m)]}, m.replace(" F", " (model F)"),
                          subtitle="Choose a period"))
         r = m.replace(" F", " rule")
         p4.append(visual(f"rule_{i}", "card", grid(3 * c_, 3, 160, 120), {"Values": [measure(r)]},
-                         r.replace(" rule", ", rule"), subtitle="Night and amount above $136.33"))
+                         r.replace(" rule", " (rule)"), subtitle="Night and amount above $136.33"))
     p4.append(visual("by_period", "tableEx", grid(0, 12, 296, 336), {"Values": [PERIOD, measure("Alerts per day F"),
         measure("Alerts per day rule"), measure("Recall F"), measure("Recall rule"), measure("Dollar recall F"),
         measure("Dollar recall rule"), measure("Precision F"), measure("Precision rule")]},
-        "Model F vs the night-and-amount rule", subtitle="Validation and test quarter"))
+        "Model F vs the night-and-amount rule", subtitle="Validation and test quarter", objects=NO_TOTALS))
     p4.append(note())
     state = col("state_risk", "state_name")
-    grey = {"dataPoint": [{"properties": {"defaultColor": solid("#80807B")}}]}
-    p5 = [visual("map", "shapeMap", grid(0, 7, 24, 608), {"Category": [state], "Y": [col("state_risk", "fraud_rate_shown")],
+    shown = total("state_risk", "fraud_rate_shown")
+    # white to the fraud colour; states without a judged rate keep the grey default
+    shade = {"dataPoint": [
+        {"properties": {"defaultColor": solid("#A9A9A3")}},
+        {"properties": {"fill": {"solid": {"color": {"expr": {"FillRule": {"Input": shown["field"], "FillRule": {
+            "linearGradient2": {"min": {"color": lit("'#F3D9DC'")["expr"]}, "max": {"color": lit("'#B21E35'")["expr"]},
+                                "nullColoringStrategy": {"strategy": lit("'noColor'")["expr"]}}}}}}}}},
+         "selector": {"data": [{"dataViewWildcard": {"matchingOption": 0}}]}}]}
+    p5 = [visual("map", "shapeMap", grid(0, 7, 24, 608), {"Category": [state], "Value": [shown],
               "Tooltips": [col("state_risk", "interval_text"), col("state_risk", "n_cards"),
                            col("state_risk", "n_fraud_cards"), col("state_risk", "judgement")]},
-              "Fraud rate by state", subtitle="Grey = too few to judge; all periods incl. the test quarter", objects=grey),
-          visual("states", "tableEx", grid(7, 5, 24, 608), {"Values": [col("state_risk", "state"),
-              col("state_risk", "fraud_rate"), col("state_risk", "interval_text"), col("state_risk", "n_cards"),
-              col("state_risk", "n_fraud_cards"), col("state_risk", "judgement")]},
-              "States with their intervals", subtitle="Card-cluster bootstrap 95% interval (500 draws)"),
+              "Fraud rate by state", subtitle="Grey = too few to judge; all periods incl. the test quarter", objects=shade),
+          visual("states", "tableEx", grid(7, 5, 24, 608), {"Values": [named(col("state_risk", "state"), "State"),
+              named(col("state_risk", "fraud_rate"), "Fraud rate"), named(col("state_risk", "interval_text"), "95% interval"),
+              named(col("state_risk", "n_cards"), "Cards"), named(col("state_risk", "n_fraud_cards"), "Fraud cards"),
+              named(col("state_risk", "judgement"), "Judgement")]},
+              "States with their intervals", subtitle="Card-cluster bootstrap 95% interval (500 draws)",
+              objects=NO_TOTALS),
           note("All periods, test quarter included (" + TEST_NOTE +
                "). Built-in US states Shape Map, no online map service. Data is simulated.")]
     tc, cm = "threshold_curve_validation", "confusion_published"
     p6 = [visual("threshold_curve", "lineChart", grid(0, 7, 24, 608), {"Category": [col(tc, "alerts_per_day")],
-              "Y": [col(tc, "recall"), col(tc, "dollar_recall")]}, "Threshold curve (validation only)",
+              "Y": [named(total(tc, "recall"), "Recall"), named(total(tc, "dollar_recall"), "Dollar recall")]}, "Threshold curve (validation only)",
               subtitle="Recall and dollar recall vs alerts per day; frozen threshold: 1,000 alerts, recall 0.848"),
           visual("confusion", "pivotTable", grid(7, 5, 24, 296), {"Rows": [col(cm, "actual")], "Columns": [col(cm, "predicted")],
-              "Values": [col(cm, "transactions")]}, "Confusion matrix (test quarter)",
+              "Values": [total(cm, "transactions")]}, "Confusion matrix (test quarter)",
               subtitle="Derived from published counts, not a new evaluation"),
           visual("confusion_note", "textbox", grid(7, 5, 336, 296), title="How to read it",
                  subtitle="Precision 0.826, recall 0.855, F1 0.840",
@@ -429,6 +479,7 @@ def pages() -> list[tuple[str, str, list[dict]]]:
 PERSIAN_TITLE_FONT = "'Shazde-NoEn', 'Shazde', 'Segoe UI'"
 NUMBER_FONT = "'Lato', 'Segoe UI'"
 TEXT_FONTS = {"title": PERSIAN_TITLE_FONT, "header": PERSIAN_TITLE_FONT, "callout": NUMBER_FONT, "label": NUMBER_FONT}
+TABLE_TEXT = {part: [{"fontSize": 11, "fontFamily": NUMBER_FONT}] for part in ("columnHeaders", "rowHeaders", "values", "total")}
 GLASS_TRANSPARENCY = 28          # percent: visual containers are semi-transparent over the page background
 
 
@@ -447,11 +498,12 @@ def theme(mode: str = "light") -> dict:
             "visualStyles": {"*": {"*": {
                 "background": [{"show": True, "color": {"solid": {"color": t["card"]}}, "transparency": GLASS_TRANSPARENCY}],
                 "border": [{"show": True, "color": {"solid": {"color": t["glass_line"]}}, "radius": 16}],
-                "dropShadow": [{"show": True, "color": {"solid": {"color": "#000000"}}, "transparency": 88,
+                "dropShadow": [{"show": True, "preset": "Custom", "shadowSpread": 0, "angle": 90, "color": {"solid": {"color": "#000000"}}, "transparency": 90,
                                 "shadowBlur": 18, "shadowDistance": 6, "position": "Outer"}],
                 "title": [{"show": True, "fontFamily": PERSIAN_TITLE_FONT, "fontSize": 13, "fontColor": {"solid": {"color": p["text"]}}}],
                 "subTitle": [{"show": True, "fontFamily": NUMBER_FONT, "fontSize": 10, "fontColor": {"solid": {"color": p["muted"]}}}],
                 "padding": [{"top": 12, "bottom": 12, "left": 14, "right": 14}]}},
+                "tableEx": {"*": TABLE_TEXT}, "pivotTable": {"*": TABLE_TEXT},
                 "page": {"*": {"background": [{"color": {"solid": {"color": p["page"]}}, "transparency": 0}]}}}}
 
 
@@ -461,14 +513,13 @@ def background_png(mode: str = "light") -> bytes:
 
     from PIL import Image, ImageDraw, ImageFilter
 
-    from dashboard.brand import THEME, hex_rgb
+    from dashboard.brand import BLOB_PLACES, THEME, hex_rgb
     t = THEME[mode]
     img = Image.new("RGB", (PAGE_W, PAGE_H), hex_rgb(t["page"]))
-    places = [(0.04, 0.02, 0.54), (0.96, 0.46, 0.48), (0.40, 1.06, 0.44)]          # as dashboard/brand.BLOB_PLACES
-    for (cx, cy, r), blob in zip(places, t["blobs"]):
+    for (cx, cy, r), blob in zip(BLOB_PLACES, t["blobs"]):
         layer = Image.new("RGB", (PAGE_W, PAGE_H), hex_rgb(blob["colour"]))
         mask = Image.new("L", (PAGE_W, PAGE_H), 0)
-        rad = r * PAGE_W * 0.7
+        rad = r * PAGE_W * 0.55
         ImageDraw.Draw(mask).ellipse([cx * PAGE_W - rad, cy * PAGE_H - rad, cx * PAGE_W + rad, cy * PAGE_H + rad],
                                      fill=round(255 * blob["opacity"]))
         img = Image.composite(layer, img, mask.filter(ImageFilter.GaussianBlur(90)))
@@ -497,6 +548,7 @@ def report_files() -> dict[str, str]:
             "$schema": f"{SCHEMA}/item/report/definition/report/1.0.0/schema.json",
             "themeCollection": {"customTheme": {"name": "VelvetRouge.json", "reportVersionAtImport": "5.59",
                                                 "type": "RegisteredResources"}},
+            "layoutOptimization": "None",          # required by the schema; Desktop refuses the report without it
             "resourcePackages": [{"name": "RegisteredResources", "type": "RegisteredResources",
                                   "items": [{"name": "VelvetRouge.json", "path": "VelvetRouge.json", "type": "CustomTheme"},
                                             {"name": BACKGROUND, "path": BACKGROUND, "type": "Image"}]}]}),

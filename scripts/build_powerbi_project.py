@@ -2,8 +2,8 @@
 
     .venv/Scripts/python.exe scripts/build_powerbi_project.py
 
-Generated as text by src/analyst/pbip.py; Power BI Desktop was not installed, so the project
-has not been opened (docs/powerbi_report.md: how to open and check it).
+Generated as text by src/analyst/pbip.py (docs/powerbi_report.md: how to open and check it in
+Power BI Desktop).
 """
 
 import sys

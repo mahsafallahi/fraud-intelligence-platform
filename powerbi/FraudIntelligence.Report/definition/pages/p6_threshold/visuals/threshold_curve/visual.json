@@ -34,31 +34,43 @@
           "projections": [
             {
               "field": {
-                "Column": {
+                "Aggregation": {
                   "Expression": {
-                    "SourceRef": {
-                      "Entity": "threshold_curve_validation"
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "threshold_curve_validation"
+                        }
+                      },
+                      "Property": "recall"
                     }
                   },
-                  "Property": "recall"
+                  "Function": 0
                 }
               },
-              "queryRef": "threshold_curve_validation.recall",
-              "nativeQueryRef": "recall"
+              "queryRef": "Sum(threshold_curve_validation.recall)",
+              "nativeQueryRef": "recall",
+              "displayName": "Recall"
             },
             {
               "field": {
-                "Column": {
+                "Aggregation": {
                   "Expression": {
-                    "SourceRef": {
-                      "Entity": "threshold_curve_validation"
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "threshold_curve_validation"
+                        }
+                      },
+                      "Property": "dollar_recall"
                     }
                   },
-                  "Property": "dollar_recall"
+                  "Function": 0
                 }
               },
-              "queryRef": "threshold_curve_validation.dollar_recall",
-              "nativeQueryRef": "dollar_recall"
+              "queryRef": "Sum(threshold_curve_validation.dollar_recall)",
+              "nativeQueryRef": "dollar_recall",
+              "displayName": "Dollar recall"
             }
           ]
         }

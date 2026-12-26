@@ -63,7 +63,7 @@ def test_public_site_never_references_it(tmp_path):
             if p.is_file() and not p.name.lower().endswith(FONT_EXT):
                 assert not NAME.search(p.read_text(encoding="utf-8")), p
     css = (tmp_path / "site" / "style.css").read_text(encoding="utf-8")
-    assert "local(" not in css and "font: 16px/1.6 Lato, Vazirmatn, sans-serif" in css
+    assert "local(" not in css and "font: 17px/1.8 Lato, Vazirmatn, sans-serif" in css
     assert "Vazirmatn" in css and "Lato" in css
 
 

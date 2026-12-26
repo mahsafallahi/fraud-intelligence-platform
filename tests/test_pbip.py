@@ -69,7 +69,8 @@ def test_every_field_used_by_a_visual_exists_in_the_model():
     for v in visuals():
         for role in v["visual"].get("query", {}).get("queryState", {}).values():
             for proj in role["projections"]:
-                ref = proj["field"].get("Column") or proj["field"].get("Measure")
+                field = proj["field"].get("Aggregation", {}).get("Expression") or proj["field"]
+                ref = field.get("Column") or field.get("Measure")
                 used.append((ref["Expression"]["SourceRef"]["Entity"], ref["Property"]))
     assert used
     missing = [u for u in used if u[1] not in fields.get(u[0], set())]
@@ -259,3 +260,48 @@ def test_overview_kpis_equal_reference_numbers():
     assert shown["Fraud (test)"] == f"{refs['fraud']:,}"
     assert shown["Fraud dollars (test)"] == f"${refs['fraud_usd']:,.0f}"
     assert shown["Fraud rate (test)"] == f"{100 * refs['fraud'] / refs['transactions']:.2f}%"
+
+
+# ---------------------------------------------------------------- found by opening the project in Desktop (2026-12-26)
+def test_static_tables_do_not_repeat_the_type_keyword():
+    """Desktop: "Token ',' expected". Inside "type table [...]" a field type is "text", not "type text"."""
+    found = 0
+    for v in FILES.values():
+        for spec in re.findall(r"type table \[([^\]]*)\]", v if isinstance(v, str) else ""):
+            found += 1
+            assert "= type " not in spec, spec
+    assert found == 2
+
+
+def test_report_json_has_the_required_layout_optimization():
+    assert json.loads(FILES[f"{pbip.NAME}.Report/definition/report.json"])["layoutOptimization"] == "None"
+
+
+def test_scored_denominators_keep_the_period_of_the_row():
+    """Without KEEPFILTERS the table showed 41.8% recall for the test quarter instead of 85.5%."""
+    dax = {m: d for m, d, _ in pbip.MEASURES["fact_transactions"]}
+    for m in ("Fraud scored", "Fraud dollars scored", "Days scored"):
+        assert "KEEPFILTERS ( fact_transactions[period] IN" in dax[m], m
+
+
+def test_chart_and_matrix_values_are_aggregated():
+    """A bare column on a value axis or in matrix values draws an empty visual."""
+    for v in visuals():
+        if v["visual"]["visualType"] in ("tableEx", "slicer", "shapeMap", "textbox"):
+            continue
+        roles = v["visual"]["query"]["queryState"]
+        for proj in roles.get("Y", {}).get("projections", []) + roles.get("Values", {}).get("projections", []):
+            assert "Column" not in proj["field"], v["name"]
+
+
+def test_state_map_uses_the_colour_saturation_role():
+    """The Shape Map has no "Y" role: with it, Desktop left "Color saturation" empty and drew nothing."""
+    roles = page_visuals("p5_state_map")["map"]["visual"]["query"]["queryState"]
+    assert set(roles) == {"Category", "Value", "Tooltips"}
+
+
+def test_notes_show_their_text_not_a_title():
+    for v in visuals():
+        if v["name"] == "note":
+            title = v["visual"]["visualContainerObjects"]["title"][0]["properties"]["show"]
+            assert title["expr"]["Literal"]["Value"] == "false"

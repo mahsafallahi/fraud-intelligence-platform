@@ -113,7 +113,7 @@ def test_every_page_builds_in_every_language(built, lang, page):
     path = built / lang / f"{page}.html"
     text = path.read_text(encoding="utf-8")
     assert f'<html lang="{lang}" dir="{"rtl" if lang in R.RTL else "ltr"}">' in text
-    assert text.count('class="brandline"') == 1
+    assert text.count("<h1>") == 1 and text.count('<header class="top glass">') == 1
     assert (R.strings("ar")["note.machine_translation"] in text) == (lang == "ar")
     t = parse(path)
     if lang in R.RTL:      # no text node mixes English with Persian/Arabic
@@ -122,11 +122,40 @@ def test_every_page_builds_in_every_language(built, lang, page):
     assert not LOCAL_DIGITS.search(text)
 
 
-def test_cards_have_chips_and_dates(built):
+CARD_KEYS = ["alerts_per_day", "recall", "dollar_recall", "precision", "detected", "lost", "p90", "alarms", "redteam",
+             "promotion", "a5_fired", "a5_14", "a5_30"]
+
+
+@pytest.mark.parametrize("lang", R.LANGS)
+def test_every_published_number_has_a_label_a_date_and_a_source(built, lang):
+    """13 marked numbers in three sections; each has its label, its English source line inside the same
+    section, and every such section states the date of its data."""
+    text, p = (built / lang / "index.html").read_text(encoding="utf-8"), R.Page(lang)
+    sections = [s.split("</section>")[0] for s in text.split("<section>")[1:]]
+    with_numbers = [s for s in sections if "data-card=" in s]
+    assert [k for s in with_numbers for k in re.findall(r'data-card="(\w+)"', s)] == CARD_KEYS
+    assert len(with_numbers) == 3 and all(s.count('class="asof"') == 1 and C.TEST_END in s for s in with_numbers)
+    for s in with_numbers:
+        for k in re.findall(r'data-card="(\w+)"', s):
+            assert p.t(f"card.{k}.label") in s and p.tech_line(f"card.{k}") in s, k
+    # the rows that need a judgement carry a chip: six in the quarter, one on the label-based alarm
+    assert text.count('class="chip"') == 7
+
+
+def test_dot_grid_equals_the_published_counts(built):
+    """One dot per fraud of the test quarter; the switch carries the published count of the hand-made rule."""
     text = (built / "fa" / "index.html").read_text(encoding="utf-8")
-    assert text.count('class="card"') == 13
-    assert text.count('class="chip chip-') == 13 and text.count('class="asof"') == 13
-    assert text.count('class="tech"') >= 10
+    grid = re.search(r'<div class="grid"[^>]*>(.*?)</div>', text).group(1)
+    assert (grid.count("<i></i>"), grid.count('<i class="fraud-missed"></i>')) == (800, 136)
+    assert re.findall(r'data-caught="(\d+)"', text) == ["800", "591"]
+    rule = C.SOURCES["p4_rule"][1]
+    assert all(f"| {v} |" in rule for v in (C.RULE["alerts_per_day"], C.RULE["caught"], C.RULE["recall"]))
+
+
+def test_text_is_never_smaller_than_15px(built):
+    css = (built / "style.css").read_text(encoding="utf-8")
+    sizes = [float(x) for x in re.findall(r"font(?:-size)?: (?:clamp\()?([\d.]+)px", css)]
+    assert len(sizes) > 15 and min(sizes) >= 15 and not re.search(r"font-size: [\d.]+r?em", css)
 
 
 def test_fourteen_notes_without_alert_ids(built):
@@ -199,7 +228,10 @@ def test_site_css_uses_theme_json_and_red_only_for_fraud(built):
     for mode in ("light", "dark"):
         v = css_vars(mode)
         assert f"--page: {v['page']};" in css and f"--fraud: {v['fraud']};" in css
-    assert "linear-gradient" not in css and "#4361FF" not in css
+    # the only linear gradients are the two that brand.py derives from theme.json (dark page, dark glass)
+    ours = "".join(css_vars(m)[k] for m in ("light", "dark") for k in ("glass", "blobs"))
+    found = re.findall(r"linear-gradient\([^;]*?\)\)?(?=;)", css)
+    assert found and all(g in ours for g in found) and "#4361FF" not in css
     # only fraud classes may use the fraud colour
     for rule in re.findall(r"([^{}]+)\{\{?([^}]*)\}", css):
         if "var(--fraud)" in rule[1]:

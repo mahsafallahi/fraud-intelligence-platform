@@ -36,6 +36,7 @@ table state_risk
 		lineageTag: c02b3c64-a152-58e1-a428-02a8aa7c6a75
 		summarizeBy: none
 		sourceColumn: fraud_rate
+		formatString: 0.000%
 
 	column boot_low
 		dataType: double
@@ -78,6 +79,7 @@ table state_risk
 		lineageTag: b565c93d-5b1a-5abf-8b39-8b4fa0402580
 		summarizeBy: none
 		sourceColumn: fraud_rate_shown
+		formatString: 0.000%
 
 	column interval_text
 		dataType: string

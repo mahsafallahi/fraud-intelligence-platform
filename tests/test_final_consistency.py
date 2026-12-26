@@ -2,6 +2,7 @@
 site cites exists, no card reads as a ratio over zero, one frozen threshold, and the fraud colour only
 on fraud. Reads committed files only; computes nothing. (The licensed font: tests/test_fonts.py.)"""
 
+import html
 import json
 import re
 import subprocess
@@ -16,7 +17,7 @@ SITE = PROJECT_ROOT / "site"
 DOCS = ("README.md", "docs/PROJECT_STATUS.md", "docs/model_card.md", "docs/api_design.md")
 DIGITS = {ord(c): str(i % 10) for i, c in enumerate("".join(map(chr, [*range(0x06F0, 0x06FA), *range(0x0660, 0x066A)])))}
 DIGITS |= {0x066A: "%", 0x066B: ".", 0x066C: ",", 0x2066: None, 0x2069: None}     # separators and isolates
-RED = ("#B21E35", "#E0475E")
+RED = ("#B21E35", "#FF6E80")
 THRESHOLD = "0.2940968658100669"
 
 
@@ -58,10 +59,12 @@ def test_the_document_patterns_find_something():
 
 
 def cards(lang: str) -> dict[str, str]:
-    """Shown value by technical line (English in every language) of the index page's cards."""
-    found = re.findall(r'<div class="card">.*?<div class="value[^"]*">([^<]*)</div>.*?<p class="tech"[^>]*>([^<]*)</p>',
-                       read(f"site/{lang}/index.html"))
-    return {tech: value for value, tech in found}
+    """Shown value by technical line (English in every language) of the index page's published numbers.
+    A number and its line share a key; a line that is not on the page leaves its number out."""
+    page, tech = read(f"site/{lang}/index.html"), json.loads(read("src/showcase/i18n/tech.json"))
+    shown = re.findall(r'data-card="(\w+)">([^<]*)<', page)
+    lines = set(re.findall(r'<p class="tech"[^>]*>([^<]*)</p>', page))
+    return {tech[f"card.{k}"]: v for k, v in shown if html.escape(tech[f"card.{k}"]) in lines}
 
 
 CARD_VALUES = {"alerts/day at the frozen threshold": "10.5", "recall at the frozen threshold": "85.5%",
@@ -131,8 +134,9 @@ def test_fraud_red_only_under_fraud_names():
     theme = json.loads(read("src/showcase/theme.json"))
     for mode in ("light", "dark"):
         assert {k for k, v in theme[mode].items() if v in RED} == {"fraud"}, mode
-        assert sum(b["colour"] in RED for b in theme[mode]["blobs"]) == 1, mode       # the one faint decoration
-    names = re.findall(r"([\w-]+): (?:#B21E35|#E0475E)\b", read("site/style.css"))
+        # decoration behind the page: one faint red glow in light mode; dark mode uses darker burgundies
+        assert sum(b["colour"] in RED for b in theme[mode]["blobs"]) == (mode == "light"), mode
+    names = re.findall(r"([\w-]+): (?:#B21E35|#FF6E80)\b", read("site/style.css"))
     assert names and set(names) == {"--fraud"}
-    config = re.findall(r'^(\w+) = "(?:#B21E35|#E0475E)"', read(".streamlit/config.toml"), re.M)
+    config = re.findall(r'^(\w+) = "(?:#B21E35|#FF6E80)"', read(".streamlit/config.toml"), re.M)
     assert set(config) == {"redColor"}                                    # Streamlit's name for its red

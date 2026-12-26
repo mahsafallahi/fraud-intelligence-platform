@@ -30,20 +30,25 @@
             }
           ]
         },
-        "Y": {
+        "Value": {
           "projections": [
             {
               "field": {
-                "Column": {
+                "Aggregation": {
                   "Expression": {
-                    "SourceRef": {
-                      "Entity": "state_risk"
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "state_risk"
+                        }
+                      },
+                      "Property": "fraud_rate_shown"
                     }
                   },
-                  "Property": "fraud_rate_shown"
+                  "Function": 0
                 }
               },
-              "queryRef": "state_risk.fraud_rate_shown",
+              "queryRef": "Sum(state_risk.fraud_rate_shown)",
               "nativeQueryRef": "fraud_rate_shown"
             }
           ]
@@ -119,12 +124,75 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#80807B'"
+                      "Value": "'#A9A9A3'"
                     }
                   }
                 }
               }
             }
+          }
+        },
+        {
+          "properties": {
+            "fill": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "FillRule": {
+                      "Input": {
+                        "Aggregation": {
+                          "Expression": {
+                            "Column": {
+                              "Expression": {
+                                "SourceRef": {
+                                  "Entity": "state_risk"
+                                }
+                              },
+                              "Property": "fraud_rate_shown"
+                            }
+                          },
+                          "Function": 0
+                        }
+                      },
+                      "FillRule": {
+                        "linearGradient2": {
+                          "min": {
+                            "color": {
+                              "Literal": {
+                                "Value": "'#F3D9DC'"
+                              }
+                            }
+                          },
+                          "max": {
+                            "color": {
+                              "Literal": {
+                                "Value": "'#B21E35'"
+                              }
+                            }
+                          },
+                          "nullColoringStrategy": {
+                            "strategy": {
+                              "Literal": {
+                                "Value": "'noColor'"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 0
+                }
+              }
+            ]
           }
         }
       ]

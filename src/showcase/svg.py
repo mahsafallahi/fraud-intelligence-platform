@@ -77,7 +77,7 @@ def hbars(title: str, rows: list[tuple[str, list[float]]], series: list[tuple[st
 
 def forest(title: str, rows: list[tuple[str, float, float, float, bool]], limit: float, limit_label: str,
            status_labels: tuple[str, str], x_min=-0.10, x_max=0.06) -> str:
-    """Point and 95% interval per decision, a zero line and the dashed promotion limit."""
+    """Point (filled = promoted, hollow = not) and 95% interval per decision, a zero line and the dashed promotion limit."""
     row_h, top = 34, 14
     plot_w = WIDTH - LABEL_W - RIGHT_PAD - 40
     height = top + len(rows) * row_h + 50
@@ -96,7 +96,7 @@ def forest(title: str, rows: list[tuple[str, float, float, float, bool]], limit:
         cls = "c-ok" if promoted else "c-alarm"
         body.append(_text(LABEL_W - 10, y + 4, label, anchor="end", size=12))
         body.append(f'<line x1="{x(low):.1f}" x2="{x(high):.1f}" y1="{y:.1f}" y2="{y:.1f}" class="c-ci {cls}-stroke"/>')
-        body.append(f'<circle cx="{x(diff):.1f}" cy="{y:.1f}" r="5" class="{cls}"/>')
+        body.append(f'<circle cx="{x(diff):.1f}" cy="{y:.1f}" r="{5 if promoted else 6}" class="{'c-ok' if promoted else 'c-hollow'}"/>')
         body.append(_text(x(x_max) + 8, y + 4, status_labels[0] if promoted else status_labels[1], "c-text", "start", 11))
     return _svg(height, title, body)
 
@@ -116,7 +116,7 @@ def matrix(title: str, col_labels: tuple[str, str], row_labels: tuple[str, str],
         x, y = left + j * (cw + gap), top + i * (ch + gap)
         body.append(f'<rect x="{x}" y="{y}" width="{cw}" height="{ch}" rx="14" class="c-cell c-cell-{role}"/>')
         body.append(_text(x + cw / 2, y + ch / 2 + 2, value, f"c-num-{role}", "middle", 26, 700))
-        body.append(_text(x + cw / 2, y + ch / 2 + 26, label, "c-muted", "middle", 12))
+        body.append(_text(x + cw / 2, y + ch / 2 + 26, label, "c-lab-fraud" if role == "fraud" else "c-muted", "middle", 12))
     y = top + 2 * ch + gap + 34
     x = left
     for name, value in footer:

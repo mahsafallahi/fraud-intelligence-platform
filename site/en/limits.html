@@ -14,30 +14,23 @@
     window.location.replace("../" + want + "/" + (window.location.pathname.split("/").pop() || "index.html"));
     return;
   }
-  var root = document.documentElement, order = ["system", "light", "dark"];
-  function apply(v) { if (v === "system") { root.removeAttribute("data-theme"); } else { root.setAttribute("data-theme", v); } }
-  var saved = window.localStorage.getItem("fi-theme") || "system";
-  apply(saved);
+  var root = document.documentElement, saved = window.localStorage.getItem("fi-theme");
+  if (saved === "light" || saved === "dark") { root.setAttribute("data-theme", saved); }
   window.addEventListener("DOMContentLoaded", function () {
-    var b = document.getElementById("theme");
-    function label(v) { b.textContent = b.dataset.label + ": " + b.dataset[v]; }
-    label(saved);
-    b.addEventListener("click", function () {
-      saved = order[(order.indexOf(saved) + 1) % 3];
-      window.localStorage.setItem("fi-theme", saved); apply(saved); label(saved);
+    document.getElementById("theme").addEventListener("click", function () {
+      var system = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      var next = (root.getAttribute("data-theme") || system) === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next); window.localStorage.setItem("fi-theme", next);
     });
   });
 })();
 </script>
 </head>
 <body><div class="wrap">
-<header class="top"><nav class="pages"><a href="index.html">Overview</a><a href="results.html">Results</a><a href="notes.html">Analyst notes</a><a href="limits.html" aria-current="page">Limitations</a></nav><div class="controls"><a href="../fa/limits.html" hreflang="fa" lang="fa">فارسی</a><a href="../en/limits.html" hreflang="en" lang="en" aria-current="true">English</a><a href="../ar/limits.html" hreflang="ar" lang="ar">العربية</a><button id="theme" type="button" data-label="Theme" data-system="System" data-light="Light" data-dark="Dark">Theme</button></div></header>
-<h1>Limitations</h1>
-<div class="brandline"></div>
-<p class="subtitle">A card-fraud project from raw data to decisions. All data is simulated.</p>
-
-<ul class="plain"><li>All data is simulated by a public generator; nothing here describes real customers.</li><li>The test quarter was opened once to evaluate the model and is replayed afterwards for operations; the replay is not a new, unbiased evaluation.</li><li>On the test quarter the slowest tenth of fraud episodes took 9.84 hours to the first fraud alert, against 1.27 hours on validation.</li><li>Every one of the five adaptive attacks reduced the share of fraud caught a lot; score monitoring cannot see such attacks, only the delayed labels can.</li><li>Whether a new model replaces the old one depends on how late the labels arrive: two promotions with a 14-day delay, none with 30 days.</li><li>Daytime fraud and fraud on women&#x27;s cards are caught less often than night-time fraud and fraud on men&#x27;s cards.</li><li>The analyst notes were not reviewed by a human.</li><li>There is no real cost data; money figures that depend on costs are assumptions.</li><li>The Arabic text is machine-translated.</li></ul>
-<footer><p>This is a static showcase: no live scoring, no downloadable data, no card or transaction identifiers.</p>
-<p><a href="https://github.com/mahsafallahi/fraud-intelligence-platform">Source code on GitHub</a></p></footer>
+<header class="top glass"><nav class="pages" aria-label="Pages"><a href="index.html">Overview</a><a href="results.html">Results</a><a href="notes.html">Analyst notes</a><a href="limits.html" aria-current="page">Limitations</a></nav><div class="langs"><a href="../fa/limits.html" hreflang="fa" lang="fa">فارسی</a><a href="../en/limits.html" hreflang="en" lang="en" aria-current="true">English</a><a href="../ar/limits.html" hreflang="ar" lang="ar">العربية</a></div><button id="theme" type="button" aria-label="Switch between light and dark" title="Switch between light and dark"><svg class="icon moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z"/></svg><svg class="icon sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg></button></header>
+<main>
+<div class="pagehead head"><h1>Limitations</h1><p class="sub">What to know before relying on these results.</p></div><ul class="limits glass"><li>All data is simulated by a public generator; nothing here describes real customers.</li><li>The test quarter was opened once to evaluate the model and is replayed afterwards for operations; the replay is not a new, unbiased evaluation.</li><li>On the test quarter the slowest tenth of fraud episodes took 9.84 hours to the first fraud alert, against 1.27 hours on validation.</li><li>Every one of the five adaptive attacks reduced the share of fraud caught a lot; score monitoring cannot see such attacks, only the delayed labels can.</li><li>Whether a new model replaces the old one depends on how late the labels arrive: two promotions with a 14-day delay, none with 30 days.</li><li>Daytime fraud and fraud on women&#x27;s cards are caught less often than night-time fraud and fraud on men&#x27;s cards.</li><li>The analyst notes were not reviewed by a human.</li><li>There is no real cost data; money figures that depend on costs are assumptions.</li><li>The Arabic text is machine-translated.</li></ul>
+</main>
+<footer><p>This is a static showcase: no live scoring, no downloadable data, no card or transaction identifiers.</p><p><a href="https://github.com/mahsafallahi/fraud-intelligence-platform">Source code on GitHub</a></p></footer>
 </div></body>
 </html>

@@ -65,6 +65,9 @@
                 }
               }
             }
+          },
+          "selector": {
+            "metadata": "fact_transactions.Fraud rate"
           }
         }
       ]

@@ -13,7 +13,7 @@ model flags; a warning (fa اخطار, ar تحذير) is the lower monitoring le
 Palette: Velvet Rouge from src/showcase/theme.json (via dashboard/brand.py), light and dark.
 Glass cards (semi-transparent, thin border, backdrop blur where the browser supports it) on a
 page background of soft blobs. The fraud colour is used only for fraud, missed fraud and
-attacks; monitoring statuses are success green and two neutrals, never red.
+attacks; monitoring statuses are three neutrals with a symbol each, never red.
 
 Theme: Streamlit's own light and dark palettes (.streamlit/config.toml); the default
 follows the viewer's system setting. Streamlit 1.67 has no API to set the theme from
@@ -193,7 +193,7 @@ header[data-testid="stHeader"] {{ display: none; }}
 /* a thin line in the model colour under the page title */
 .fi-brandline {{ height: 3px; width: 4rem; border-radius: 2px; margin: -.4rem 0 .9rem 0; background: var(--fi-model); }}
 /* glass cards */
-.fi-card, .fi-glass {{ border: 1px solid var(--fi-glass-line); border-radius: 20px; padding: .9rem 1.1rem; margin-bottom: 1rem;
+.fi-card, .fi-glass {{ border: 1px solid var(--fi-glass-line); border-radius: 24px; padding: 1rem 1.2rem; margin-bottom: 1rem;
            background: var(--fi-glass); box-shadow: var(--fi-shadow); height: 100%;
            -webkit-backdrop-filter: var(--fi-glass-filter); backdrop-filter: var(--fi-glass-filter); }}
 .fi-card .fi-label {{ font-size: 1.05rem; font-weight: 600; line-height: 1.35; }}
@@ -203,6 +203,8 @@ header[data-testid="stHeader"] {{ display: none; }}
 .fi-card .fi-asof {{ font-size: {small}; color: var(--fi-muted); margin-top: .35rem; }}
 .fi-chip {{ display: inline-block; border-radius: 999px; padding: .1rem .6rem; font-size: {small}; font-weight: 600;
             margin-top: .35rem; color: var(--fi-on-status); white-space: nowrap; }}
+.fi-chip::before {{ margin-inline-end: .35em; font-family: Lato, "Segoe UI Symbol", sans-serif; }}
+.fi-chip-ok::before {{ content: "\2713"; }} .fi-chip-warning::before {{ content: "!"; }} .fi-chip-alarm::before {{ content: "\25B2"; }}
 .fi-chip-ok {{ background: var(--fi-ok); }}
 .fi-chip-warning {{ background: var(--fi-warning); }}
 .fi-chip-alarm {{ background: var(--fi-alarm); }}

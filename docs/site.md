@@ -31,6 +31,16 @@ monitoring noticed the red-team attacks (`docs/phase9_a5_results.md`). The glass
 opacities, blur and saturation all come from `src/showcase/theme.json`, and the blob opacities are
 the highest that keep text at 4.5:1 and borders at 3:1.
 
+## New look (2026-12-26)
+
+The owner chose two colour templates: pearl glass for light mode, glass on burgundy for dark mode.
+The overview now opens with one dot for each of the 936 frauds of the test quarter, 800 caught and
+136 missed; a switch shows the same grid for the hand-made rule (591 caught). The 13 published
+numbers are the same as before, each with its English source line folded under its section
+("Where the numbers come from"). The matrix and the bar charts are HTML and fit a phone; the
+threshold curve and the interval chart scroll sideways there. The theme button switches between
+light and dark; until it is pressed, the page follows the system.
+
 ## Enabling GitHub Pages (owner's step; done on 2026-12-25)
 
 The site is live at https://mahsafallahi.github.io/fraud-intelligence-platform/. A change in `site/`

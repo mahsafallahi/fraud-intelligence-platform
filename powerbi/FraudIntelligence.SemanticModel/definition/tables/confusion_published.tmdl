@@ -38,6 +38,6 @@ table confusion_published
 		mode: import
 		source =
 				let
-				Source = #table(type table [actual = type text, actual_order = Int64.Type, predicted = type text, predicted_order = Int64.Type, transactions = Int64.Type], {{"Actual fraud", 1, "Alerted", 1, 800}, {"Actual fraud", 1, "Not alerted", 2, 136}, {"Legitimate", 2, "Alerted", 1, 169}, {"Legitimate", 2, "Not alerted", 2, 280416}})
+				Source = #table(type table [actual = text, actual_order = Int64.Type, predicted = text, predicted_order = Int64.Type, transactions = Int64.Type], {{"Actual fraud", 1, "Alerted", 1, 800}, {"Actual fraud", 1, "Not alerted", 2, 136}, {"Legitimate", 2, "Alerted", 1, 169}, {"Legitimate", 2, "Not alerted", 2, 280416}})
 				in
 				Source

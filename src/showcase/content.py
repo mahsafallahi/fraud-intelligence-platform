@@ -52,6 +52,8 @@ SOURCES = {
 # Phase 4 cards (test quarter, frozen threshold)
 P4 = {"alerts_per_day": 10.5, "recall": 0.855, "dollar_recall": 0.936, "precision": 0.826, "capacity": 12,
       "rule_precision": 0.082}
+# the hand-made rule (night and amount) on the same quarter, at its own threshold from validation
+RULE = {"alerts_per_day": 77.9, "caught": 591, "recall": 0.631}
 # chart: fraud caught by approach (recall, dollar recall)
 MODELS = [("rule", 0.631, 0.835), ("logistic", 0.473, 0.718), ("f", 0.855, 0.936)]
 # Phase 8 time to detection
