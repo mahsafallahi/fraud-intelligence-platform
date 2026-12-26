@@ -1,0 +1,7 @@
+{
+  "applies_to": "raw_probability",
+  "rule": ">=",
+  "value": 0.31321282069701567,
+  "source": "the 1000th highest raw probability on normal validation",
+  "window_alerts": 1000
+}
