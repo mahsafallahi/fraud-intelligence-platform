@@ -1,5 +1,8 @@
 """Hardened model H: training copies, column order, bundle and serving parity (synthetic data only)."""
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -97,3 +100,18 @@ def test_the_test_run_refuses_without_a_pushed_preregistration(monkeypatch):
     monkeypatch.setattr(ev, "model_frame", lambda **k: (_ for _ in ()).throw(AssertionError("data was read")))
     with pytest.raises(prereg.PreregError):
         ev.main()
+
+
+def test_the_results_page_matches_the_results_file():
+    root = Path(__file__).resolve().parents[1]
+    r = json.loads((root / "docs" / "hardening_results.json").read_text(encoding="utf-8"))
+    page = (root / "docs" / "hardening_results.md").read_text(encoding="utf-8")
+    rows = {line.split()[1]: line for line in page.splitlines() if line.startswith(("| R", "| N")) and "**" in line}
+    for name, a in r["attacks"].items():
+        assert f"| {a['recall']['F']:.3f} | **{a['recall']['H']:.3f}**" in rows[name], name
+        assert ("**no**" in rows[name]) == (not a["repaired"]), name
+    c = r["normal"]["counts"]
+    assert f"| {c['F']['caught']} | **{c['H']['caught']}** |" in page and f"| {c['H']['alerts']:,} |" in page
+    assert r["bundles"]["H"] == load_bundle(root / "models" / "H").bundle_id
+    assert r["bundles"]["F"] == load_bundle(root / "models" / "F").bundle_id
+    assert not r["normal"]["rule"]["promote"]                      # reported as it is, not promoted

@@ -169,7 +169,7 @@ dollar recall 0.9357. 548 s.
 
 | Attack | Attacked rows | Recall (per original) | Drop (95% CI) | Dollar recall | Drop (95% CI) | Expected | Matches? | A1 fired? |
 |---|---|---|---|---|---|---|---|---|
-| R1 daytime | 936 | 0.497 | **0.358 (0.319–0.396)** | 0.520 | 0.416 (0.358–0.480) | down | yes | no |
+| R1 daytime | 936 | 0.497 | **0.358 (0.319–0.396)** | 0.519 | 0.416 (0.358–0.480) | down | yes | no |
 | R2a split < $136.33 | 4,194 | 0.153 (pieces 0.035) | **0.702 (0.663–0.736)** | 0.007 | 0.929 (0.904–0.950) | dollar down; recall uncertain | dollar yes; recall fell sharply (the burst effect did not save it) | no |
 | R2b split < $50 | 10,316 | 0.139 (pieces 0.013) | **0.716 (0.679–0.750)** | 0.004 | 0.932 (0.906–0.952) | down, more than R2a | yes, marginally (intervals overlap) | no |
 | R3 low-risk categories | 936 | 0.326 | **0.529 (0.486–0.568)** | 0.472 | 0.464 (0.412–0.517) | down | yes | no |
@@ -181,7 +181,8 @@ dollar recall 0.9357. 548 s.
   recall would (A5).
 - Plainly: F relies on night, large amounts and risky categories; a fraudster who avoids
   them is caught at most half as often, and splitting below the baseline cut defeats it
-  almost completely. Nothing was retrained on the attacks (out of scope).
+  almost completely. Nothing was retrained on the attacks in Phase 8 (out of scope). A later
+  candidate, model H, was: see `docs/hardening_results.md`.
 
 ## 6. Runbook drills (pre-test data, no Docker): all PASS
 

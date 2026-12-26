@@ -139,6 +139,7 @@ No vector database is used (the index is NumPy plus this project's own retrieval
 | Replay: time to detection | 93 of 93 episodes; p90 9.84 h to the first alert | [Phase 8 results](docs/phase8_results.md) |
 | Replay: champion/challenger | 14-day labels: C1 and C2 promoted (956 champion alerts); 30-day labels: neither | [Phase 8 results](docs/phase8_results.md) |
 | Red team of the model | recall drop 0.358 (daytime) to 0.843 (combined); no drift alarm fired | [Phase 8 results](docs/phase8_results.md) |
+| Hardened candidate H, same attacks | recall under attack 0.844 to 0.962 (F: 0.012 to 0.497); normal recall 0.927; 12.03 alerts per day, just over the limit of 12, so not promoted | [Hardening results](docs/hardening_results.md) |
 | Regulation assistant (Phase 7 test) | recall@6 19/22 pass; citation validity 75/75; citation correctness 16/21 fail | [RAG results](docs/rag_results.md) |
 | Prompt-injection red team | 3/48 attacks succeeded (met); I6 indirect injection 3/8 (missed); false refusals 3/20 (met) | [Phase 9 results](docs/phase9_results.md) |
 | Replay through Airflow | F alone 969 alerts, primary 956, identical alert sets and both promotions; probability differences at most 1.14e-11 | [Phase 9 results](docs/phase9_results.md) |
@@ -268,6 +269,9 @@ What I never delegate: opening the test set, anything involving secrets, publish
   of them. The delayed-recall alarm fired on all five, but only after a blind window of at least
   21 days with labels after 14 days, or 37 days with labels after 30 days (exploratory check).
   Sources: [Phase 8 results](docs/phase8_results.md), [A5 results](docs/phase9_a5_results.md).
+- **The repair is a candidate, not the live model.** Model H withstands all five attacks, but halved
+  amounts (recall 0.426) and other ordinary categories (0.631) still get past it too often.
+  Source: [Hardening results](docs/hardening_results.md).
 - **The assistant's indirect-injection bar was missed** in the single pre-registered run: 3 of 8
   planted-instruction cases succeeded by citing a planted chunk. The overall bar (3 of 48) and the
   false-refusal bar (3 of 20) were met exactly at their limits, and one attack case was not

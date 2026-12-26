@@ -100,6 +100,9 @@ people, a real bank or a real fraud rate.
   daytime shift 0.358; amounts split below $136.33 0.702; split below $50 0.716; low-risk
   categories 0.529; combined 0.843. The score-drift alarm fired on none of them.
   *Source:* `docs/phase8_results.md` §5.
+- **A hardened candidate exists, F is unchanged.** Model H (`models/H`) raises recall under the same
+  attacks to between 0.844 and 0.962, but misses the limit of 12 alerts a day (12.03) and is still
+  weak when amounts are halved (0.426). *Source:* `docs/hardening_results.md`.
 - **Small number of fraud episodes:** 102 fraud cards in validation, so intervals are wide and
   small groups cannot be judged. *Source:* `docs/model_results.md` §11.
 - **No cost data:** the threshold is capacity-based, not cost-based; dollar amounts are

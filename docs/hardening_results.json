@@ -1,0 +1,424 @@
+{
+ "preregistration_sha256": "3149157ff3f018944f25aa77f3cb1e96bbcf1a0bc857b4aeda98bd92e68a2707",
+ "bundles": {
+  "F": "be26ca8810f6215e0b24875f80ed063287062e039c2222eda09be08bc426dae9",
+  "H": "ced9507535e3c784a57cdae954c96a053c36cfb579e040795a1276e604d2e41e"
+ },
+ "low_risk_categories": [
+  "health_fitness",
+  "home",
+  "food_dining"
+ ],
+ "next_categories": [
+  "kids_pets",
+  "personal_care",
+  "entertainment"
+ ],
+ "normal": {
+  "counts": {
+   "F": {
+    "alerts": 969,
+    "caught": 800,
+    "fraud": 936,
+    "precision": 0.8255933952528379,
+    "alerts_per_day": 10.532608695652174
+   },
+   "H": {
+    "alerts": 1107,
+    "caught": 868,
+    "fraud": 936,
+    "precision": 0.7841011743450768,
+    "alerts_per_day": 12.032608695652174
+   }
+  },
+  "rule": {
+   "rows": 281521,
+   "fraud": 936,
+   "fraud_cards": 94,
+   "days": 92,
+   "recall": {
+    "champion": 0.8547008547008547,
+    "challenger": 0.9273504273504274,
+    "diff": 0.07264957264957272,
+    "diff_low": 0.049487487582539624,
+    "diff_high": 0.09622738533143158
+   },
+   "dollar_recall": {
+    "champion": 0.9357479367366612,
+    "challenger": 0.9588153425240048,
+    "diff": 0.023067405787343565,
+    "diff_low": 0.00376122221592764,
+    "diff_high": 0.042457698595874456
+   },
+   "gender_gap": {
+    "champion": 0.09151085183848562,
+    "challenger": 0.056445092118426854
+   },
+   "checks": {
+    "recall_diff_lower": {
+     "value": 0.049487487582539624,
+     "pass": true
+    },
+    "dollar_recall_diff_lower": {
+     "value": 0.00376122221592764,
+     "pass": true
+    },
+    "challenger_alerts_per_day": {
+     "value": 12.032608695652174,
+     "pass": false
+    },
+    "gender_gap_growth": {
+     "value": -0.035065759720058765,
+     "pass": true
+    }
+   },
+   "promote": false,
+   "failed": [
+    "challenger_alerts_per_day"
+   ]
+  }
+ },
+ "attacks": {
+  "R1": {
+   "payments": 936,
+   "attacked_rows": 936,
+   "recall": {
+    "F": 0.4967948717948718,
+    "H": 0.844017094017094,
+    "H_ci": [
+     0.8055653590092348,
+     0.8791402428561691
+    ],
+    "gain": 0.3472222222222222,
+    "gain_ci": [
+     0.30172413793103453,
+     0.39500974456381943
+    ]
+   },
+   "dollar_recall": {
+    "F": 0.5194549700808648,
+    "H": 0.8732920789532689,
+    "gain": 0.353837108872404,
+    "gain_ci": [
+     0.2935735581564308,
+     0.4173511667846542
+    ]
+   },
+   "improved": true,
+   "repaired": true,
+   "genuine_payments_after_attack": {
+    "rows": 724,
+    "alerts_F": 0,
+    "alerts_H": 1
+   },
+   "serving_parity_rows": 936
+  },
+  "R2a": {
+   "payments": 936,
+   "attacked_rows": 4194,
+   "recall": {
+    "F": 0.1527777777777778,
+    "H": 0.9166666666666666,
+    "H_ci": [
+     0.8958544617357347,
+     0.9391694665568358
+    ],
+    "gain": 0.7638888888888888,
+    "gain_ci": [
+     0.7354595369125815,
+     0.7937274362106406
+    ]
+   },
+   "dollar_recall": {
+    "F": 0.0066595040264233575,
+    "H": 0.9093759578605847,
+    "gain": 0.9027164538341613,
+    "gain_ci": [
+     0.8859409537627603,
+     0.9181681355562753
+    ]
+   },
+   "improved": true,
+   "repaired": true,
+   "genuine_payments_after_attack": {
+    "rows": 793,
+    "alerts_F": 1,
+    "alerts_H": 15
+   },
+   "serving_parity_rows": 4194
+  },
+  "R2b": {
+   "payments": 936,
+   "attacked_rows": 10316,
+   "recall": {
+    "F": 0.1388888888888889,
+    "H": 0.9615384615384616,
+    "H_ci": [
+     0.9445326826575435,
+     0.9750415389269411
+    ],
+    "gain": 0.8226495726495726,
+    "gain_ci": [
+     0.7985059596303781,
+     0.849213308576346
+    ]
+   },
+   "dollar_recall": {
+    "F": 0.004105073050112245,
+    "H": 0.9686806635494744,
+    "gain": 0.9645755904993621,
+    "gain_ci": [
+     0.9570875881701275,
+     0.9707318787532998
+    ]
+   },
+   "improved": true,
+   "repaired": true,
+   "genuine_payments_after_attack": {
+    "rows": 797,
+    "alerts_F": 1,
+    "alerts_H": 27
+   },
+   "serving_parity_rows": 10316
+  },
+  "R3": {
+   "payments": 936,
+   "attacked_rows": 936,
+   "recall": {
+    "F": 0.32585470085470086,
+    "H": 0.8931623931623932,
+    "H_ci": [
+     0.8655626432998116,
+     0.9205223943472107
+    ],
+    "gain": 0.5673076923076923,
+    "gain_ci": [
+     0.5284657192170688,
+     0.6086795557383793
+    ]
+   },
+   "dollar_recall": {
+    "F": 0.471567288945703,
+    "H": 0.9792777145350512,
+    "gain": 0.5077104255893482,
+    "gain_ci": [
+     0.45311347708372873,
+     0.5636250554345793
+    ]
+   },
+   "improved": true,
+   "repaired": true,
+   "genuine_payments_after_attack": {
+    "rows": 791,
+    "alerts_F": 1,
+    "alerts_H": 3
+   },
+   "serving_parity_rows": 936
+  },
+  "R4": {
+   "payments": 936,
+   "attacked_rows": 4194,
+   "recall": {
+    "F": 0.011752136752136752,
+    "H": 0.9230769230769231,
+    "H_ci": [
+     0.8959466903822334,
+     0.9445016140024619
+    ],
+    "gain": 0.9113247863247864,
+    "gain_ci": [
+     0.8856798880470428,
+     0.933235596707819
+    ]
+   },
+   "dollar_recall": {
+    "F": 0.005961699783773563,
+    "H": 0.9468206826197284,
+    "gain": 0.9408589828359549,
+    "gain_ci": [
+     0.9291226838249667,
+     0.9526926423019031
+    ]
+   },
+   "improved": true,
+   "repaired": true,
+   "genuine_payments_after_attack": {
+    "rows": 725,
+    "alerts_F": 0,
+    "alerts_H": 5
+   },
+   "serving_parity_rows": 4194
+  },
+  "N1": {
+   "payments": 936,
+   "attacked_rows": 936,
+   "recall": {
+    "F": 0.5149572649572649,
+    "H": 0.7927350427350427,
+    "H_ci": [
+     0.7561654960795723,
+     0.8281897331027064
+    ],
+    "gain": 0.2777777777777778,
+    "gain_ci": [
+     0.24398135402327623,
+     0.30983529928768516
+    ]
+   },
+   "dollar_recall": {
+    "F": 0.5185758408393133,
+    "H": 0.8018578269937015,
+    "gain": 0.28328198615438815,
+    "gain_ci": [
+     0.23707764701803977,
+     0.33025006142225966
+    ]
+   },
+   "improved": true,
+   "repaired": true,
+   "genuine_payments_after_attack": {
+    "rows": 769,
+    "alerts_F": 0,
+    "alerts_H": 1
+   },
+   "serving_parity_rows": 936
+  },
+  "N2": {
+   "payments": 936,
+   "attacked_rows": 6672,
+   "recall": {
+    "F": 0.13675213675213677,
+    "H": 0.8482905982905983,
+    "H_ci": [
+     0.8149509610429481,
+     0.8766430399587317
+    ],
+    "gain": 0.7115384615384615,
+    "gain_ci": [
+     0.6739443802189823,
+     0.7471539880454393
+    ]
+   },
+   "dollar_recall": {
+    "F": 0.004998082849949695,
+    "H": 0.6978762378396104,
+    "gain": 0.6928781549896607,
+    "gain_ci": [
+     0.6554221747695411,
+     0.7318798564845792
+    ]
+   },
+   "improved": true,
+   "repaired": true,
+   "genuine_payments_after_attack": {
+    "rows": 863,
+    "alerts_F": 1,
+    "alerts_H": 36
+   },
+   "serving_parity_rows": 6672
+  },
+  "N3": {
+   "payments": 936,
+   "attacked_rows": 936,
+   "recall": {
+    "F": 0.3087606837606838,
+    "H": 0.6314102564102564,
+    "H_ci": [
+     0.5894794960378484,
+     0.6742092451070464
+    ],
+    "gain": 0.3226495726495726,
+    "gain_ci": [
+     0.2873520716615843,
+     0.35964601879160885
+    ]
+   },
+   "dollar_recall": {
+    "F": 0.4565362569163965,
+    "H": 0.7916819080640003,
+    "gain": 0.33514565114760375,
+    "gain_ci": [
+     0.28812653199726473,
+     0.38417285020080877
+    ]
+   },
+   "improved": true,
+   "repaired": false,
+   "genuine_payments_after_attack": {
+    "rows": 791,
+    "alerts_F": 1,
+    "alerts_H": 3
+   },
+   "serving_parity_rows": 936
+  },
+  "N4": {
+   "payments": 936,
+   "attacked_rows": 936,
+   "recall": {
+    "F": 0.18162393162393162,
+    "H": 0.42628205128205127,
+    "H_ci": [
+     0.3734896732043362,
+     0.4769511605415861
+    ],
+    "gain": 0.24465811965811965,
+    "gain_ci": [
+     0.20521559388335703,
+     0.2826240707253365
+    ]
+   },
+   "dollar_recall": {
+    "F": 0.1552300174131625,
+    "H": 0.47645348752948036,
+    "gain": 0.32122347011631786,
+    "gain_ci": [
+     0.2770946280133443,
+     0.3679728646227655
+    ]
+   },
+   "improved": true,
+   "repaired": false,
+   "genuine_payments_after_attack": {
+    "rows": 791,
+    "alerts_F": 1,
+    "alerts_H": 1
+   },
+   "serving_parity_rows": 936
+  },
+  "N5": {
+   "payments": 936,
+   "attacked_rows": 6708,
+   "recall": {
+    "F": 0.004273504273504274,
+    "H": 0.6655982905982906,
+    "H_ci": [
+     0.6124664624643346,
+     0.7158986517112159
+    ],
+    "gain": 0.6613247863247863,
+    "gain_ci": [
+     0.6090850038690332,
+     0.7115221853444165
+    ]
+   },
+   "dollar_recall": {
+    "F": 0.00017005725158740517,
+    "H": 0.45993754483624455,
+    "gain": 0.4597674875846572,
+    "gain_ci": [
+     0.4195109886060827,
+     0.4987992694905169
+    ]
+   },
+   "improved": true,
+   "repaired": false,
+   "genuine_payments_after_attack": {
+    "rows": 849,
+    "alerts_F": 1,
+    "alerts_H": 19
+   },
+   "serving_parity_rows": 6708
+  }
+ },
+ "verdict": "partly repaired"
+}
